@@ -1,0 +1,26 @@
+frappe.ui.form.on("Employee", {
+    refresh(frm) {
+        if (!frm.is_new() && frm.doc.status === "Active") {
+            frm.add_custom_button("Create Leave Policy Assignment", () => {
+                frappe.db.get_value("Leave Period", { "is_active": 1 }, ["name", "from_date", "to_date"])
+                    .then(r => {
+                        if (!r.message || !r.message.name) {
+                            frappe.msgprint("No active Leave Period found. Please create one under HR > Leave Period first.");
+                            return;
+                        }
+                        const period = r.message;
+                        frappe.new_doc("Leave Policy Assignment", {
+                            employee: frm.doc.name,
+                            employee_name: frm.doc.employee_name,
+                            company: frm.doc.company,
+                            leave_policy: "UAE Standard Leave Policy",
+                            assignment_based_on: "Leave Period",
+                            leave_period: period.name,
+                            effective_from: period.from_date,
+                            effective_to: period.to_date
+                        });
+                    });
+            }, "Actions");
+        }
+    }
+});

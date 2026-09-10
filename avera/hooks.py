@@ -43,7 +43,12 @@ app_license = "mit"
 # page_js = {"page" : "public/js/file.js"}
 
 # include js in doctype views
-# doctype_js = {"doctype" : "public/js/doctype.js"}
+doctype_js = {
+    "Employee": "public/js/employee.js",
+    "Purchase Receipt": "public/js/purchase_receipt.js",
+    "Delivery Note": "public/js/delivery_note.js",
+    "Warranty": "public/js/warranty.js"
+}
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
@@ -135,32 +140,52 @@ app_license = "mit"
 # ---------------
 # Override standard doctype classes
 
-# override_doctype_class = {
-# 	"ToDo": "custom_app.overrides.CustomToDo"
-# }
+override_doctype_class = {
+    "Leave Policy Assignment":
+        "avera.overrides.leave_policy_assignment.LeavePolicyAssignment",
+
+    "Leave Allocation":
+        "avera.overrides.leave_allocation.LeaveAllocation",
+}
 
 # Document Events
 # ---------------
 # Hook on document methods and events
 
-# doc_events = {
+doc_events = {
+    "Salary Slip": {
+        "validate": [
+            "avera.payroll.unpaid_leave.apply_unpaid_leave_deduction",
+            "avera.payroll.sick_leave.apply_sick_leave_deduction",
+            "avera.payroll.wage_protection.enforce_deduction_cap",  # must run last
+        ]
+    },
+    "Purchase Receipt": {
+        "validate": "aver a.qc.purchase_receipt.set_accepted_rejected_qty",
+        "before_submit": "avera.qc.purchase_receipt.validate_qc_approved"
+    },
+    "Issue": {
+        "after_insert": "avera.support.issue.send_ticket_acknowledgement",
+        "validate": "avera.support.issue.validate_issue_warranty"
+    }
 # 	"*": {
 # 		"on_update": "method",
 # 		"on_cancel": "method",
 # 		"on_trash": "method"
 # 	}
-# }
+}
 
 # Scheduled Tasks
 # ---------------
 
-# scheduler_events = {
+scheduler_events = {
 # 	"all": [
 # 		"avera.tasks.all"
 # 	],
-# 	"daily": [
-# 		"avera.tasks.daily"
-# 	],
+    "daily": [
+        "avera.leave_policy_scheduler.create_unpaid_leave_anniversary_assignments",
+        "avera.leave_policy_scheduler.create_joining_date_anniversary_assignments"
+    ],
 # 	"hourly": [
 # 		"avera.tasks.hourly"
 # 	],
@@ -170,7 +195,7 @@ app_license = "mit"
 # 	"monthly": [
 # 		"avera.tasks.monthly"
 # 	],
-# }
+}
 
 # Testing
 # -------
