@@ -161,7 +161,7 @@ doc_events = {
         ]
     },
     "Purchase Receipt": {
-        "validate": "aver a.qc.purchase_receipt.set_accepted_rejected_qty",
+        "validate": "avera.qc.purchase_receipt.set_accepted_rejected_qty",
         "before_submit": "avera.qc.purchase_receipt.validate_qc_approved"
     },
     "Issue": {
