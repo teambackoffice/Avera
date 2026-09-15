@@ -183,7 +183,6 @@ scheduler_events = {
 # 		"avera.tasks.all"
 # 	],
     "daily": [
-        "avera.leave_policy_scheduler.create_unpaid_leave_anniversary_assignments",
         "avera.leave_policy_scheduler.create_joining_date_anniversary_assignments"
     ],
 # 	"hourly": [

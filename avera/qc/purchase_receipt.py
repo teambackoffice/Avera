@@ -10,7 +10,6 @@ def set_accepted_rejected_qty(doc, method):
 
         if qi_status == "Rejected":
             item.rejected_qty = item.qty
-            item.accepted_qty = 0
             # rejected_warehouse auto-fills from the warehouse flagged
             # "Is Rejected Warehouse" for this company; only set manually as fallback
             if not item.rejected_warehouse:
@@ -20,7 +19,6 @@ def set_accepted_rejected_qty(doc, method):
                     "name"
                 )
         elif qi_status == "Accepted":
-            item.accepted_qty = item.qty
             item.rejected_qty = 0
 
 
