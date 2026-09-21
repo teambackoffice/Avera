@@ -164,9 +164,12 @@ doc_events = {
         "validate": "avera.qc.purchase_receipt.set_accepted_rejected_qty",
         "before_submit": "avera.qc.purchase_receipt.validate_qc_approved"
     },
-    "Issue": {
+        "Issue": {
         "after_insert": "avera.support.issue.send_ticket_acknowledgement",
         "validate": "avera.support.issue.validate_issue_warranty"
+    },
+    "Communication": {
+        "after_insert": "avera.api.email_hook.tag_email_lead"
     }
 # 	"*": {
 # 		"on_update": "method",
@@ -277,3 +280,7 @@ scheduler_events = {
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
 
+website_route_rules = [
+    {"from_route": "/api/method/meta-webhook", "to_route": "meta_webhook"},
+    {"from_route": "/api/method/whatsapp-webhook", "to_route": "whatsapp_webhook"},
+]
