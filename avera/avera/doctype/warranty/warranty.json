@@ -1,20 +1,25 @@
 {
  "actions": [],
  "allow_rename": 1,
+ "autoname": "AV.#####",
  "creation": "2026-09-08 11:11:33.724428",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "custom_purchase_receipt",
+  "supplier",
   "status",
-  "issue_date",
   "column_break_laur",
+  "issue_date",
   "customer",
+  "custom_delivery_note",
   "item_and_warranty_details_section",
   "item_code",
   "item_name",
   "batch_no",
   "serial_no",
   "batch_expiry_date",
+  "warranty_period_days",
   "column_break_nenl",
   "warranty__amc_status",
   "warranty_expiry_date",
@@ -49,6 +54,7 @@
    "fieldtype": "Column Break"
   },
   {
+   "fetch_from": "custom_delivery_note.customer_name",
    "fieldname": "customer",
    "fieldtype": "Link",
    "label": "Customer",
@@ -100,7 +106,9 @@
   {
    "fieldname": "warranty_expiry_date",
    "fieldtype": "Date",
-   "label": "Warranty Expiry Date"
+   "in_list_view": 1,
+   "label": "Warranty Expiry Date",
+   "reqd": 1
   },
   {
    "fieldname": "amc_expiry_date",
@@ -172,16 +180,41 @@
    "print_hide": 1,
    "read_only": 1,
    "search_index": 1
+  },
+  {
+   "fieldname": "warranty_period_days",
+   "fieldtype": "Data",
+   "label": "Warranty Period (Days)"
+  },
+  {
+   "fetch_from": "custom_purchase_receipt.supplier_name",
+   "fieldname": "supplier",
+   "fieldtype": "Link",
+   "label": "Supplier",
+   "options": "Supplier"
+  },
+  {
+   "fieldname": "custom_purchase_receipt",
+   "fieldtype": "Link",
+   "label": "Custom Purchase Receipt",
+   "options": "Purchase Receipt"
+  },
+  {
+   "fieldname": "custom_delivery_note",
+   "fieldtype": "Link",
+   "label": "Custom Delivery Note",
+   "options": "Delivery Note"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-09-10 09:07:06.918100",
+ "modified": "2026-09-24 15:31:33.481631",
  "modified_by": "Administrator",
  "module": "Avera",
  "name": "Warranty",
+ "naming_rule": "Expression",
  "owner": "admin@example.com",
  "permissions": [
   {

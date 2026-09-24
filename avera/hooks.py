@@ -43,13 +43,17 @@ app_license = "mit"
 # page_js = {"page" : "public/js/file.js"}
 
 # include js in doctype views
+
 doctype_js = {
     "Employee": "public/js/employee.js",
+    "Purchase Order": "public/js/purchase_order.js",
+    "Purchase Invoice": "public/js/purchase_invoice.js",
+    "Warranty": "public/js/warranty.js",
     "Purchase Receipt": "public/js/purchase_receipt.js",
-    "Delivery Note": "public/js/delivery_note.js",
-    "Warranty": "public/js/warranty.js"
 }
-# doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
+doctype_list_js = {
+    "Purchase Order": "public/js/purchase_order_list.js",
+}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
 
@@ -151,7 +155,6 @@ override_doctype_class = {
 # Document Events
 # ---------------
 # Hook on document methods and events
-
 doc_events = {
     "Salary Slip": {
         "validate": [
@@ -162,21 +165,32 @@ doc_events = {
     },
     "Purchase Receipt": {
         "validate": "avera.qc.purchase_receipt.set_accepted_rejected_qty",
-        "before_submit": "avera.qc.purchase_receipt.validate_qc_approved"
+        "before_submit": "avera.qc.purchase_receipt.validate_qc_approved",
+        "on_submit": "avera.api.warranty.create_warranty_from_purchase_receipt"
     },
-        "Issue": {
+    "Delivery Note": {
+        "on_submit": "avera.api.warranty.create_warranty_from_delivery_note"
+    },
+    "Sales Invoice": {
+        "before_submit": "avera.api.warranty.validate_warranty_submitted_for_sales_invoice"
+    },
+    "Purchase Invoice": {
+        "before_submit": "avera.api.warranty.validate_warranty_submitted_for_purchase_invoice"
+    },
+    "Issue": {
         "after_insert": "avera.support.issue.send_ticket_acknowledgement",
         "validate": "avera.support.issue.validate_issue_warranty"
     },
     "Communication": {
         "after_insert": "avera.api.email_hook.tag_email_lead"
     }
+}
 # 	"*": {
 # 		"on_update": "method",
 # 		"on_cancel": "method",
 # 		"on_trash": "method"
 # 	}
-}
+
 
 # Scheduled Tasks
 # ---------------

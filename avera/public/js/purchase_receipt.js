@@ -1,37 +1,18 @@
 frappe.ui.form.on("Purchase Receipt", {
     refresh(frm) {
-        if (frm.is_new()) {
-            return;
-        }
-
-        frm.add_custom_button(
-            __("Warranty"),
-            function () {
-                frappe.call({
-                    method: "avera.api.warranty.make_warranty",
-                    args: {
-                        source_doctype: "Purchase Receipt",
-                        source_name: frm.doc.name
-                    },
-                    freeze: true,
-                    freeze_message: __("Creating Warranty..."),
-                    callback: function (r) {
-                        if (r.message) {
-                            frappe.show_alert({
-                                message: __("Warranty {0} created", [r.message]),
-                                indicator: "green"
-                            });
-
-                            frappe.set_route(
-                                "Form",
-                                "Warranty",
-                                r.message
-                            );
-                        }
-                    }
+        // Fallback: find any element whose exact text is "Quality Inspection(s)"
+        // and hide its container. Works whether it's a custom button, a dashboard
+        // indicator link, or a connections badge - since we don't rely on the
+        // specific API that created it.
+        setTimeout(() => {
+            frm.page.wrapper
+                .find("a, button, .indicator-pill, .btn")
+                .filter(function () {
+                    return $(this).text().trim() === "Quality Inspection(s)";
+                })
+                .each(function () {
+                    $(this).closest("li, .btn-group, .indicator-pill, a, button").hide();
                 });
-            },
-            __("Create")
-        );
+        }, 500);
     }
 });
