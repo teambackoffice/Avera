@@ -179,7 +179,8 @@ doc_events = {
         "before_submit": "avera.api.warranty.validate_warranty_submitted_for_sales_invoice"
     },
     "Purchase Invoice": {
-        "before_submit": "avera.api.warranty.validate_warranty_submitted_for_purchase_invoice"
+        "before_submit": "avera.api.warranty.validate_warranty_submitted_for_purchase_invoice",
+        "validate": "avera.overrides.purchase_invoice.fix_serial_no_from_pr"
     },
     "Issue": {
         "after_insert": "avera.support.issue.send_ticket_acknowledgement",
