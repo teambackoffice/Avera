@@ -50,6 +50,7 @@ doctype_js = {
     "Purchase Invoice": "public/js/purchase_invoice.js",
     "Warranty": "public/js/warranty.js",
     "Purchase Receipt": "public/js/purchase_receipt.js",
+    "Quality Inspection": "public/js/quality_inspection.js",
 }
 doctype_list_js = {
     "Purchase Order": "public/js/purchase_order_list.js",
@@ -167,6 +168,9 @@ doc_events = {
         "validate": "avera.qc.purchase_receipt.set_accepted_rejected_qty",
         "before_submit": "avera.qc.purchase_receipt.validate_qc_approved",
         "on_submit": "avera.api.warranty.create_warranty_from_purchase_receipt"
+    },
+    "Quality Inspection": {
+        "validate": "avera.qc.quality_inspection.sync_reading_status"
     },
     "Delivery Note": {
         "on_submit": "avera.api.warranty.create_warranty_from_delivery_note"
