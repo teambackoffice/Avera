@@ -303,3 +303,8 @@ website_route_rules = [
     {"from_route": "/api/method/meta-webhook", "to_route": "meta_webhook"},
     {"from_route": "/api/method/whatsapp-webhook", "to_route": "whatsapp_webhook"},
 ]
+
+
+fixtures = [
+    {"doctype": "Custom Field", "filters": [["dt", "=", "Lead"]]}
+]
