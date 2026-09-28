@@ -306,5 +306,6 @@ website_route_rules = [
 
 
 fixtures = [
-    {"doctype": "Custom Field", "filters": [["dt", "=", "Lead"]]}
+    {"doctype": "Custom Field", "filters": [["dt", "=", "Lead"]]},
+    {"dt": "Print Format", "filters": [["name", "in", ["Tax Invoice Print", "Sales Order Print", "Sales Quotation"]]]},
 ]
