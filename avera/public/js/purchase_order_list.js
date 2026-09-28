@@ -48,6 +48,29 @@ frappe.listview_settings["Purchase Order"] = {
         }
     },
     onload(listview) {
+        const get_field_column = (fieldname) =>
+            listview.columns.find(
+                (column) => column.type === "Field" && column.df.fieldname === fieldname
+            );
+
+        const supplier_name =
+            listview.columns.find(
+                (column) => column.type === "Subject" && column.df.fieldname === "supplier_name"
+            ) || get_field_column("supplier_name");
+        const outstanding_amount = get_field_column("grand_total");
+        const status = listview.columns.find((column) => column.type === "Status");
+        const id = get_field_column("name") || {
+            type: "Field",
+            df: {
+                fieldname: "name",
+                label: __("Order ID"),
+            },
+        };
+        const date = get_field_column("transaction_date");
+
+        listview.columns = [supplier_name, id, status, date, outstanding_amount].filter(Boolean);
+        listview.render_header();
+
         const method = "erpnext.buying.doctype.purchase_order.purchase_order.close_or_unclose_purchase_orders";
 
         listview.page.add_action_item(__("Close"), () => {
