@@ -1,0 +1,83 @@
+{
+ "doctype": "DocType",
+ "name": "AVERA Settings",
+ "module": "Avera",
+ "issingle": 1,
+ "track_changes": 1,
+ "field_order": [
+  "status_restrictions_section",
+  "enable_status_restrictions",
+  "status_tracking_field",
+  "final_stage",
+  "privileged_users",
+  "create_rule_section",
+  "guarded_doctypes",
+  "guarded_doctypes_initialized",
+  "allow_privileged_users_to_bypass_create_rule"
+ ],
+ "fields": [
+  {
+   "fieldname": "status_restrictions_section",
+   "fieldtype": "Section Break",
+   "label": "Purchase Order Status Restrictions"
+  },
+  {
+   "default": "1",
+   "fieldname": "enable_status_restrictions",
+   "fieldtype": "Check",
+   "label": "Enable Status Restrictions"
+  },
+  {
+   "fieldname": "status_tracking_field",
+   "fieldtype": "Data",
+   "label": "Status Tracking Field",
+   "default": "custom_po_status_tracking",
+   "reqd": 1
+  },
+  {
+   "fieldname": "final_stage",
+   "fieldtype": "Data",
+   "label": "Final Stage"
+  },
+  {
+   "fieldname": "privileged_users",
+   "fieldtype": "Table MultiSelect",
+   "label": "Privileged Users",
+   "options": "AVERA Privileged User"
+  },
+  {
+   "fieldname": "create_rule_section",
+   "fieldtype": "Section Break",
+   "label": "Create Rule"
+  },
+  {
+   "fieldname": "guarded_doctypes",
+   "fieldtype": "Table MultiSelect",
+   "label": "Guarded DocTypes",
+   "options": "AVERA Guarded Doctype"
+  },
+  {
+   "default": "0",
+   "fieldname": "guarded_doctypes_initialized",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "label": "Guarded DocTypes Initialized"
+  },
+  {
+   "default": "0",
+   "fieldname": "allow_privileged_users_to_bypass_create_rule",
+   "fieldtype": "Check",
+   "label": "Allow Privileged Users to Bypass Create Rule"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+    "create": 1,
+   "read": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC"
+}
