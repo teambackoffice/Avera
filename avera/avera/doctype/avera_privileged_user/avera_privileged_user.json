@@ -1,0 +1,18 @@
+{
+ "doctype": "DocType",
+ "name": "AVERA Privileged User",
+ "module": "Avera",
+ "istable": 1,
+ "field_order": ["user"],
+ "fields": [
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "label": "User",
+   "options": "User",
+   "reqd": 1,
+   "in_list_view": 1
+  }
+ ],
+ "permissions": []
+}

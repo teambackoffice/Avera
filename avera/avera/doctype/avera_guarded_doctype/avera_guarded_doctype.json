@@ -1,0 +1,18 @@
+{
+ "doctype": "DocType",
+ "name": "AVERA Guarded Doctype",
+ "module": "Avera",
+ "istable": 1,
+ "field_order": ["doctype_name"],
+ "fields": [
+  {
+   "fieldname": "doctype_name",
+   "fieldtype": "Link",
+   "label": "DocType",
+   "options": "DocType",
+   "reqd": 1,
+   "in_list_view": 1
+  }
+ ],
+ "permissions": []
+}

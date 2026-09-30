@@ -157,6 +157,12 @@ override_doctype_class = {
 # ---------------
 # Hook on document methods and events
 doc_events = {
+    "*": {
+        "validate": "avera.api.purchase_order.validate_guarded_document_creation"
+    },
+    "Purchase Order": {
+        "validate": "avera.api.purchase_order.validate_purchase_order_status"
+    },
     "Salary Slip": {
         "validate": [
             "avera.payroll.unpaid_leave.apply_unpaid_leave_deduction",
@@ -165,12 +171,13 @@ doc_events = {
         ]
     },
     "Purchase Receipt": {
-        "validate": "avera.qc.purchase_receipt.set_accepted_rejected_qty",
+        "before_validate": "avera.qc.purchase_receipt.set_accepted_rejected_qty",
         "before_submit": "avera.qc.purchase_receipt.validate_qc_approved",
         "on_submit": "avera.api.warranty.create_warranty_from_purchase_receipt"
     },
     "Quality Inspection": {
-        "validate": "avera.qc.quality_inspection.sync_reading_status"
+        "before_validate": "avera.qc.quality_inspection.mark_unmeasured_readings_manual",
+        "validate":"avera.qc.quality_inspection.sync_status_from_readings"
     },
     "Delivery Note": {
         "on_submit": "avera.api.warranty.create_warranty_from_delivery_note"
