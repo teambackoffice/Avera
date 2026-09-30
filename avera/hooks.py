@@ -195,6 +195,9 @@ doc_events = {
     },
     "Communication": {
         "after_insert": "avera.api.email_hook.tag_email_lead"
+    },
+    "Lead": {
+        "before_insert": "avera.api.email_hook.link_email_to_existing_lead"
     }
 }
 # 	"*": {
@@ -305,6 +308,7 @@ scheduler_events = {
 # ------------
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
+
 
 website_route_rules = [
     {"from_route": "/api/method/meta-webhook", "to_route": "meta_webhook"},

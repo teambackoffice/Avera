@@ -1,57 +1,82 @@
 import frappe
 import requests
 import json
-from avera.api.lead_intake import create_lead
+from avera.api.lead_intake import create_lead, meta_verification_response, verify_meta_signature
 
 
 @frappe.whitelist(allow_guest=True)
 def meta_webhook():
     """
     Meta (Facebook/Instagram) webhook endpoint.
-    Rendu vidham requests varum:
-    1. GET - Meta verify cheyyumbol (setup time-il oru thavana mathram)
-    2. POST - Puthiya lead vannaal (real-time)
+    Handles two kinds of requests:
+    1. GET - Meta's verification (only once, during webhook setup)
+    2. POST - A new lead is submitted (real-time)
     """
 
-    # 1. GET request - Meta-inte verification handshake
+    # 1. GET request - Meta verification handshake
     if frappe.request.method == "GET":
-        verify_token = frappe.conf.get("meta_verify_token")
-        if frappe.request.args.get("hub.verify_token") == verify_token:
-            return frappe.request.args.get("hub.challenge")
-        frappe.throw("Invalid verify token")
+        return meta_verification_response("meta_verify_token")
 
-    # 2. POST request - Puthiya lead data
-    data = json.loads(frappe.request.data)
+    # 2. POST request - new lead data
+    verify_meta_signature("meta_app_secret")
+    data = json.loads(frappe.request.get_data() or "{}")
 
     for entry in data.get("entry", []):
         for change in entry.get("changes", []):
+            if change.get("field") != "leadgen":
+                continue
+
             leadgen_id = change.get("value", {}).get("leadgen_id")
             if not leadgen_id:
                 continue
 
-            lead_details = fetch_meta_lead_details(leadgen_id)
-            create_lead(lead_details, channel="Meta Ads", reference_id=leadgen_id)
+            # One failing lead should not stop the others
+            try:
+                lead_details = fetch_meta_lead_details(leadgen_id)
+                if lead_details:
+                    create_lead(
+                        lead_details,
+                        channel="Meta Ads",
+                        reference_id=leadgen_id,
+                        message=lead_details.get("answers"),
+                    )
+            except Exception:
+                frappe.log_error(title=f"Meta lead {leadgen_id} failed")
 
     return {"status": "success"}
 
 
 def fetch_meta_lead_details(leadgen_id):
     """
-    Meta-inte Graph API vazhi, leadgen_id use cheythu 
-    actual lead details (name, email, phone) fetch cheyyuka.
+    Fetch the actual lead details (name, email, phone) from Meta's
+    Graph API using the leadgen_id.
     """
     token = frappe.conf.get("meta_page_access_token")
 
     response = requests.get(
         f"https://graph.facebook.com/v19.0/{leadgen_id}",
-        params={"access_token": token}
+        params={"access_token": token},
+        timeout=15,
     ).json()
 
-    field_data = response.get("field_data", [])
-    fields = {f["name"]: f["values"][0] for f in field_data}
+    # Expired token or API error: log it instead of creating an empty "Unknown" lead
+    if response.get("error") or not response.get("field_data"):
+        frappe.log_error(
+            title=f"Meta lead {leadgen_id}: could not fetch details",
+            message=json.dumps(response, indent=1),
+        )
+        return None
+
+    fields = {f["name"]: (f.get("values") or [""])[0] for f in response["field_data"]}
+    full_name = fields.get("full_name") or fields.get("name") or " ".join(
+        filter(None, [fields.get("first_name"), fields.get("last_name")])
+    )
 
     return {
-        "name": fields.get("full_name") or fields.get("name"),
+        "name": full_name,
         "email": fields.get("email"),
         "phone": fields.get("phone_number"),
+        "company": fields.get("company_name"),
+        # Keep every answer (including custom form questions) as a note on the lead
+        "answers": "<br>".join(f"<b>{k}</b>: {v}" for k, v in fields.items()),
     }
