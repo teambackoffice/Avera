@@ -1,43 +1,60 @@
 import frappe
 import json
-from avera.api.lead_intake import create_lead
+from avera.api.lead_intake import create_lead, meta_verification_response, verify_meta_signature
 
 
 @frappe.whitelist(allow_guest=True)
 def whatsapp_webhook():
     """
     WhatsApp Business API webhook endpoint.
-    1. GET - Meta verify cheyyumbol (setup time-il oru thavana mathram)
-    2. POST - Puthiya WhatsApp message vannaal (real-time)
+    1. GET - Meta's verification (only once, during webhook setup)
+    2. POST - A new incoming WhatsApp message (real-time)
     """
 
     # 1. GET request - verification handshake
     if frappe.request.method == "GET":
-        verify_token = frappe.conf.get("whatsapp_verify_token")
-        if frappe.request.args.get("hub.verify_token") == verify_token:
-            return frappe.request.args.get("hub.challenge")
-        frappe.throw("Invalid verify token")
+        return meta_verification_response("whatsapp_verify_token")
 
     # 2. POST request - incoming WhatsApp message
-    data = json.loads(frappe.request.data)
+    verify_meta_signature("whatsapp_app_secret")
+    data = json.loads(frappe.request.get_data() or "{}")
 
     for entry in data.get("entry", []):
         for change in entry.get("changes", []):
             value = change.get("value", {})
-            messages = value.get("messages", [])
-            contacts = value.get("contacts", [{}])
+            names = {
+                c.get("wa_id"): c.get("profile", {}).get("name")
+                for c in value.get("contacts", [])
+            }
 
-            for msg in messages:
+            # Delivery/read status updates have no "messages" and are skipped
+            for msg in value.get("messages", []):
                 wa_id = msg.get("from")
-                msg_id = msg.get("id")
-                name = contacts[0].get("profile", {}).get("name", "WhatsApp Lead")
-
-                # Same number-il ninnu already lead undenkil, puthiyath undakkilla
-                if not frappe.db.exists("Lead", {"mobile_no": wa_id}):
+                try:
+                    # New number -> new Lead; known number -> message added to that Lead as a note
                     create_lead(
-                        {"name": name, "phone": wa_id},
+                        {"name": names.get(wa_id) or "WhatsApp Lead", "phone": "+" + wa_id},
                         channel="WhatsApp",
-                        reference_id=msg_id
+                        reference_id=msg.get("id"),
+                        message=get_message_text(msg),
                     )
+                except Exception:
+                    frappe.log_error(title=f"WhatsApp message from {wa_id} failed")
 
     return {"status": "success"}
+
+
+def get_message_text(msg):
+    msg_type = msg.get("type")
+    if msg_type == "text":
+        return msg.get("text", {}).get("body")
+    if msg_type == "button":
+        return msg.get("button", {}).get("text")
+    if msg_type == "interactive":
+        reply = msg.get("interactive", {})
+        reply = reply.get("button_reply") or reply.get("list_reply") or {}
+        return reply.get("title")
+    if msg_type in ("image", "video", "document", "audio"):
+        caption = msg.get(msg_type, {}).get("caption")
+        return f"({msg_type}) {caption or ''}".strip()
+    return f"({msg_type} message)"
