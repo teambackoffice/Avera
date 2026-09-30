@@ -1,0 +1,105 @@
+{
+ "actions": [],
+ "creation": "2026-09-30 15:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "meta_section",
+  "meta_verify_token",
+  "meta_app_secret",
+  "column_break_meta",
+  "meta_page_access_token",
+  "whatsapp_section",
+  "whatsapp_verify_token",
+  "whatsapp_app_secret",
+  "column_break_whatsapp",
+  "whatsapp_access_token",
+  "whatsapp_phone_number_id"
+ ],
+ "fields": [
+  {
+   "description": "Callback URL for Meta: https://&lt;your-site&gt;/api/method/avera.api.meta_webhook.meta_webhook (subscribe to the <b>leadgen</b> field)",
+   "fieldname": "meta_section",
+   "fieldtype": "Section Break",
+   "label": "Meta Lead Ads (Facebook / Instagram)"
+  },
+  {
+   "description": "Any secret word you choose (letters and numbers). Enter the same value in the Meta app's Webhooks page.",
+   "fieldname": "meta_verify_token",
+   "fieldtype": "Data",
+   "label": "Meta Verify Token"
+  },
+  {
+   "description": "Meta for Developers \u2192 your app \u2192 App settings \u2192 Basic \u2192 App secret",
+   "fieldname": "meta_app_secret",
+   "fieldtype": "Password",
+   "label": "Meta App Secret"
+  },
+  {
+   "fieldname": "column_break_meta",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Page access token with leads_retrieval permission",
+   "fieldname": "meta_page_access_token",
+   "fieldtype": "Password",
+   "label": "Meta Page Access Token",
+   "length": 1000
+  },
+  {
+   "description": "Callback URL for WhatsApp: https://&lt;your-site&gt;/api/method/avera.api.whatsapp_webhook.whatsapp_webhook (subscribe to the <b>messages</b> field)",
+   "fieldname": "whatsapp_section",
+   "fieldtype": "Section Break",
+   "label": "WhatsApp Business API"
+  },
+  {
+   "fieldname": "whatsapp_verify_token",
+   "fieldtype": "Data",
+   "label": "WhatsApp Verify Token"
+  },
+  {
+   "description": "Leave empty if WhatsApp uses the same Meta app; the Meta App Secret is used then",
+   "fieldname": "whatsapp_app_secret",
+   "fieldtype": "Password",
+   "label": "WhatsApp App Secret"
+  },
+  {
+   "fieldname": "column_break_whatsapp",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "whatsapp_access_token",
+   "fieldtype": "Password",
+   "label": "WhatsApp Access Token",
+   "length": 1000
+  },
+  {
+   "fieldname": "whatsapp_phone_number_id",
+   "fieldtype": "Data",
+   "label": "WhatsApp Phone Number ID"
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-09-30 15:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Avera",
+ "name": "Avera Integration Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

@@ -5,6 +5,10 @@ import frappe
 from frappe.utils import now_datetime
 from werkzeug.wrappers import Response
 
+from avera.avera.doctype.avera_integration_settings.avera_integration_settings import (
+    get_integration_setting,
+)
+
 
 def create_lead(lead_data: dict, channel: str, reference_id: str = None, message: str = None):
     """
@@ -74,7 +78,7 @@ def add_note(lead, message, channel):
 def meta_verification_response(verify_token_key):
     """Webhook setup handshake: Meta expects hub.challenge back as plain text."""
     args = frappe.request.args
-    verify_token = frappe.conf.get(verify_token_key)
+    verify_token = get_integration_setting(verify_token_key)
     if (
         verify_token
         and args.get("hub.mode") == "subscribe"
@@ -87,7 +91,7 @@ def meta_verification_response(verify_token_key):
 
 def verify_meta_signature(app_secret_key):
     """Check the X-Hub-Signature-256 header to make sure the request really came from Meta."""
-    app_secret = frappe.conf.get(app_secret_key) or frappe.conf.get("meta_app_secret")
+    app_secret = get_integration_setting(app_secret_key) or get_integration_setting("meta_app_secret")
     if not app_secret:
         # Allow local testing without the secret; production must configure it
         if frappe.conf.get("developer_mode"):

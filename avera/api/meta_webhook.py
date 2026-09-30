@@ -2,6 +2,9 @@ import frappe
 import requests
 import json
 from avera.api.lead_intake import create_lead, meta_verification_response, verify_meta_signature
+from avera.avera.doctype.avera_integration_settings.avera_integration_settings import (
+    get_integration_setting,
+)
 
 
 @frappe.whitelist(allow_guest=True)
@@ -51,7 +54,7 @@ def fetch_meta_lead_details(leadgen_id):
     Fetch the actual lead details (name, email, phone) from Meta's
     Graph API using the leadgen_id.
     """
-    token = frappe.conf.get("meta_page_access_token")
+    token = get_integration_setting("meta_page_access_token")
 
     response = requests.get(
         f"https://graph.facebook.com/v19.0/{leadgen_id}",
