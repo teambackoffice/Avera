@@ -10,6 +10,7 @@
   "meta_app_secret",
   "column_break_meta",
   "meta_page_access_token",
+  "meta_last_synced_on",
   "whatsapp_section",
   "whatsapp_verify_token",
   "whatsapp_app_secret",
@@ -48,6 +49,13 @@
    "length": 1000
   },
   {
+   "description": "Updated every 5 minutes when new leads are pulled from Meta",
+   "fieldname": "meta_last_synced_on",
+   "fieldtype": "Datetime",
+   "label": "Meta Leads Last Synced On",
+   "read_only": 1
+  },
+  {
    "description": "Callback URL for WhatsApp: https://&lt;your-site&gt;/api/method/avera.api.whatsapp_webhook.whatsapp_webhook (subscribe to the <b>messages</b> field)",
    "fieldname": "whatsapp_section",
    "fieldtype": "Section Break",
@@ -82,7 +90,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-09-30 15:00:00.000000",
+ "modified": "2026-10-01 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Avera",
  "name": "Avera Integration Settings",
