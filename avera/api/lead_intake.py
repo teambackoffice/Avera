@@ -2,7 +2,7 @@ import hashlib
 import hmac
 
 import frappe
-from frappe.utils import now_datetime
+from frappe.utils import escape_html, now_datetime, validate_phone_number
 from werkzeug.wrappers import Response
 
 from avera.avera.doctype.avera_integration_settings.avera_integration_settings import (
@@ -19,6 +19,11 @@ def create_lead(lead_data: dict, channel: str, reference_id: str = None, message
     email = (lead_data.get("email") or "").strip() or None
     phone = (lead_data.get("phone") or "").strip() or None
 
+    # Lead phone fields only accept valid numbers; keep anything else in the note
+    if phone and not validate_phone_number(phone):
+        message = "<br>".join(filter(None, [message, f"Phone (invalid format): {escape_html(phone)}"]))
+        phone = None
+
     # 1. Check whether this lead already exists (to avoid duplicates)
     existing = find_existing_lead(reference_id, email, phone)
     if existing:
@@ -30,7 +35,11 @@ def create_lead(lead_data: dict, channel: str, reference_id: str = None, message
     # 2. Create a new Lead
     lead = frappe.get_doc({
         "doctype": "Lead",
-        "lead_name": lead_data.get("name") or email or phone or "Unknown",
+        # ERPNext rejects names with "<" or ">" (e.g. Meta test leads)
+        "lead_name": (lead_data.get("name") or "").replace("<", "").replace(">", "").strip()
+        or email
+        or phone
+        or "Unknown",
         "company_name": lead_data.get("company"),
         "email_id": email,
         "mobile_no": phone,

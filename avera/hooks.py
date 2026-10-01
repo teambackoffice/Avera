@@ -211,6 +211,11 @@ doc_events = {
 # ---------------
 
 scheduler_events = {
+    "cron": {
+        "*/5 * * * *": [
+            "avera.api.meta_webhook.pull_meta_leads"
+        ]
+    },
 # 	"all": [
 # 		"avera.tasks.all"
 # 	],
