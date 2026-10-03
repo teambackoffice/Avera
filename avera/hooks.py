@@ -49,7 +49,10 @@ doctype_js = {
     "Purchase Order": "public/js/purchase_order.js",
     "Purchase Invoice": "public/js/purchase_invoice.js",
     "Warranty": "public/js/warranty.js",
-    "Purchase Receipt": "public/js/purchase_receipt.js",
+    "Purchase Receipt": ["public/js/purchase_receipt.js", "public/js/default_warehouse.js"],
+    "Sales Order": "public/js/default_warehouse.js",
+    "Delivery Note": "public/js/default_warehouse.js",
+    "Sales Invoice": "public/js/default_warehouse.js",
     "Quality Inspection": "public/js/quality_inspection.js",
 }
 doctype_list_js = {
@@ -94,6 +97,7 @@ doctype_list_js = {
 
 # before_install = "avera.install.before_install"
 # after_install = "avera.install.after_install"
+after_migrate = "avera.install.after_migrate"
 
 # Uninstallation
 # ------------
@@ -151,6 +155,9 @@ override_doctype_class = {
 
     "Leave Allocation":
         "avera.overrides.leave_allocation.LeaveAllocation",
+
+    "Quality Inspection":
+        "avera.overrides.quality_inspection.QualityInspection",
 }
 
 # Document Events
@@ -172,18 +179,37 @@ doc_events = {
     },
     "Purchase Receipt": {
         "before_validate": "avera.qc.purchase_receipt.set_accepted_rejected_qty",
+        "on_update": "avera.qc.purchase_receipt.create_quality_inspections",
         "before_submit": "avera.qc.purchase_receipt.validate_qc_approved",
         "on_submit": "avera.api.warranty.create_warranty_from_purchase_receipt"
     },
     "Quality Inspection": {
         "before_validate": "avera.qc.quality_inspection.mark_unmeasured_readings_manual",
-        "validate":"avera.qc.quality_inspection.sync_status_from_readings"
+        "validate": [
+            "avera.qc.quality_inspection.sync_status_from_readings",
+            "avera.qc.quality_inspection.validate_parameters_verified",
+        ],
+        "on_submit": "avera.qc.purchase_receipt.submit_purchase_receipt_on_qc_approval"
     },
     "Delivery Note": {
+        "before_validate": "avera.api.sales_return_warehouse.set_sales_return_warehouse",
+        "validate": "avera.api.margin.validate_selling_margin",
         "on_submit": "avera.api.warranty.create_warranty_from_delivery_note"
     },
     "Sales Invoice": {
+        "before_validate": "avera.api.sales_return_warehouse.set_sales_return_warehouse",
+        "validate": "avera.api.margin.validate_selling_margin",
         "before_submit": "avera.api.warranty.validate_warranty_submitted_for_sales_invoice"
+    },
+    "Quotation": {
+        "validate": "avera.api.margin.validate_selling_margin"
+    },
+    "Sales Order": {
+        "validate": "avera.api.margin.validate_selling_margin"
+    },
+    "Item": {
+        "on_update": "avera.api.margin.sync_margin_pricing_rule",
+        "on_trash": "avera.api.margin.delete_margin_pricing_rule"
     },
     "Purchase Invoice": {
         "before_submit": "avera.api.warranty.validate_warranty_submitted_for_purchase_invoice",
@@ -244,6 +270,10 @@ scheduler_events = {
 # override_whitelisted_methods = {
 # 	"frappe.desk.doctype.event.event.get_events": "avera.event.get_events"
 # }
+override_whitelisted_methods = {
+    "erpnext.stock.doctype.purchase_receipt.purchase_receipt.make_purchase_invoice":
+        "avera.overrides.purchase_receipt.make_purchase_invoice",
+}
 #
 # each overriding function accepts a `data` argument;
 # generated from the base implementation of the doctype dashboard,

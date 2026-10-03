@@ -4,6 +4,10 @@ frappe.ui.form.on("Purchase Order", {
         const fieldname = settings.status_tracking_field || "custom_po_status_tracking";
         frm.set_df_property(fieldname, "read_only", 1);
         frm.remove_custom_button(__("Change Status"), __("Actions"));
+        setTimeout(() => {
+            frm.remove_custom_button(__("Material Request"), __("Get Items From"));
+            frm.remove_custom_button(__("Link to Material Request"), __("Tools"));
+        }, 0);
 
         if (!frm.doc.name || frm.is_new()) return;
 
