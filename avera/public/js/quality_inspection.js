@@ -1,8 +1,4 @@
 frappe.ui.form.on('Quality Inspection', {
-    refresh: function(frm) {
-        // Main status is derived from the parameter (reading) statuses
-        frm.set_df_property('status', 'read_only', (frm.doc.readings || []).length ? 1 : 0);
-    },
     readings_remove: function(frm) {
         avera_set_qc_status_from_readings(frm);
     }
@@ -16,10 +12,16 @@ frappe.ui.form.on('Quality Inspection Reading', {
     }
 });
 
+// Main status is read-only and derived from the parameter (reading) statuses;
+// it stays blank until every parameter has a status
 function avera_set_qc_status_from_readings(frm) {
     const readings = frm.doc.readings || [];
-    frm.set_df_property('status', 'read_only', readings.length ? 1 : 0);
     if (!readings.length) return;
+
+    if (readings.some(row => !row.status)) {
+        frm.set_value('status', '');
+        return;
+    }
 
     const all_accepted = readings.every(row => row.status === "Accepted");
     frm.set_value('status', all_accepted ? "Accepted" : "Rejected");
