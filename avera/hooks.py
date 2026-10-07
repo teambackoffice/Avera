@@ -205,10 +205,19 @@ doc_events = {
         "validate": "avera.api.margin.validate_selling_margin"
     },
     "Sales Order": {
-        "validate": "avera.api.margin.validate_selling_margin"
+        "validate": "avera.api.margin.validate_selling_margin",
+        "on_submit": "avera.marketplace.stock.queue_stock_update",
+        "on_cancel": "avera.marketplace.stock.queue_stock_update",
+        "on_update_after_submit": "avera.marketplace.stock.queue_stock_update"
+    },
+    "Stock Ledger Entry": {
+        "on_submit": "avera.marketplace.stock.queue_stock_update"
     },
     "Item": {
-        "on_update": "avera.api.margin.sync_margin_pricing_rule",
+        "on_update": [
+            "avera.api.margin.sync_margin_pricing_rule",
+            "avera.marketplace.stock.queue_stock_update"
+        ],
         "on_trash": "avera.api.margin.delete_margin_pricing_rule"
     },
     "Purchase Invoice": {
@@ -238,8 +247,15 @@ doc_events = {
 
 scheduler_events = {
     "cron": {
+        "* * * * *": [
+            "avera.marketplace.stock.push_queued_stock"
+        ],
         "*/5 * * * *": [
-            "avera.api.meta_webhook.pull_meta_leads"
+            "avera.api.meta_webhook.pull_meta_leads",
+            "avera.marketplace.noon.sync_orders"
+        ],
+        "*/30 * * * *": [
+            "avera.marketplace.noon.push_all_stock"
         ]
     },
 # 	"all": [

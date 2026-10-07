@@ -1,0 +1,99 @@
+{
+ "actions": [],
+ "creation": "2026-10-06 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "line_id",
+  "sku",
+  "item_code",
+  "qty",
+  "rate",
+  "column_break_status",
+  "cancelled",
+  "shipped",
+  "marketplace_status",
+  "fulfilment_status"
+ ],
+ "fields": [
+  {
+   "fieldname": "line_id",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Marketplace Line ID",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sku",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Marketplace SKU",
+   "read_only": 1
+  },
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Item",
+   "options": "Item",
+   "read_only": 1
+  },
+  {
+   "fieldname": "qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Qty",
+   "read_only": 1
+  },
+  {
+   "fieldname": "rate",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Rate",
+   "options": "currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_status",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "cancelled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Cancelled",
+   "read_only": 1
+  },
+  {
+   "fieldname": "shipped",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Shipped",
+   "read_only": 1
+  },
+  {
+   "fieldname": "marketplace_status",
+   "fieldtype": "Data",
+   "label": "Marketplace Status",
+   "read_only": 1
+  },
+  {
+   "fieldname": "fulfilment_status",
+   "fieldtype": "Data",
+   "label": "Fulfilment Status",
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-10-06 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Avera",
+ "name": "Marketplace Order Item",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -1,0 +1,242 @@
+{
+ "actions": [],
+ "creation": "2026-10-06 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "enabled",
+  "credentials_section",
+  "credentials_file",
+  "column_break_credentials",
+  "project_code",
+  "key_id",
+  "use_sandbox",
+  "webhook_section",
+  "webhook_url",
+  "column_break_webhook",
+  "webhook_api_key",
+  "orders_section",
+  "company",
+  "customer",
+  "column_break_orders",
+  "taxes_and_charges",
+  "cost_center",
+  "flow_section",
+  "invoice_trigger",
+  "column_break_flow",
+  "create_payment_entry",
+  "mode_of_payment",
+  "warehouses_section",
+  "warehouses",
+  "stock_section",
+  "sync_stock",
+  "stock_buffer",
+  "column_break_stock",
+  "last_order_sync_on",
+  "last_stock_sync_on"
+ ],
+ "fields": [
+  {
+   "default": "0",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled"
+  },
+  {
+   "description": "In the noon Partner portal go to <b>User &amp; Access \u2192 API Users \u2192 Add Service Account</b>, give it access to your project and attach the downloaded <b>.json</b> key file here (it is stored as a private file).",
+   "fieldname": "credentials_section",
+   "fieldtype": "Section Break",
+   "label": "API Credentials"
+  },
+  {
+   "fieldname": "credentials_file",
+   "fieldtype": "Attach",
+   "label": "Service Account Key File (.json)"
+  },
+  {
+   "fieldname": "column_break_credentials",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "project_code",
+   "fieldtype": "Data",
+   "label": "Project Code",
+   "read_only": 1
+  },
+  {
+   "fieldname": "key_id",
+   "fieldtype": "Data",
+   "label": "Key ID",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "description": "Send stock and order calls to noon's static sandbox (mock answers, nothing changes on your store). Login always uses production.",
+   "fieldname": "use_sandbox",
+   "fieldtype": "Check",
+   "label": "Use Sandbox"
+  },
+  {
+   "description": "In Seller Lab \u2192 <b>Fulfilled by Partner \u2192 Warehouses \u2192 Configure Warehouse \u2192 Integrate directly \u2192 Webhook</b>, enter the Webhook URL below and the same API Key as here.",
+   "fieldname": "webhook_section",
+   "fieldtype": "Section Break",
+   "label": "Order Webhook"
+  },
+  {
+   "fieldname": "webhook_url",
+   "fieldtype": "Data",
+   "is_virtual": 1,
+   "label": "Webhook URL",
+   "options": "URL",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_webhook",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Any long random secret. Requests to the webhook without this key are rejected.",
+   "fieldname": "webhook_api_key",
+   "fieldtype": "Password",
+   "label": "Webhook API Key"
+  },
+  {
+   "fieldname": "orders_section",
+   "fieldtype": "Section Break",
+   "label": "Order Defaults"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "mandatory_depends_on": "enabled",
+   "options": "Company"
+  },
+  {
+   "description": "Customer used for all Noon orders, e.g. a customer named <b>Noon</b>.",
+   "fieldname": "customer",
+   "fieldtype": "Link",
+   "label": "Customer",
+   "mandatory_depends_on": "enabled",
+   "options": "Customer"
+  },
+  {
+   "fieldname": "column_break_orders",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Noon prices include VAT, so tick <b>Is this Tax included in Basic Rate?</b> on the template's VAT row.",
+   "fieldname": "taxes_and_charges",
+   "fieldtype": "Link",
+   "label": "Sales Taxes and Charges Template",
+   "options": "Sales Taxes and Charges Template"
+  },
+  {
+   "fieldname": "cost_center",
+   "fieldtype": "Link",
+   "label": "Cost Center",
+   "options": "Cost Center"
+  },
+  {
+   "description": "A Noon order creates a submitted <b>Sales Order</b> (this reserves the stock). The <b>Sales Invoice</b> (which also delivers the stock) is created by the trigger below.",
+   "fieldname": "flow_section",
+   "fieldtype": "Section Break",
+   "label": "Order Flow"
+  },
+  {
+   "default": "On Shipment",
+   "description": "<b>On Shipment</b>: when every confirmed item of the order is shipped on Noon.",
+   "fieldname": "invoice_trigger",
+   "fieldtype": "Select",
+   "label": "Create Sales Invoice",
+   "options": "On Order Received\nOn Shipment"
+  },
+  {
+   "fieldname": "column_break_flow",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "create_payment_entry",
+   "fieldtype": "Check",
+   "label": "Create Payment Entry Against Invoice"
+  },
+  {
+   "depends_on": "create_payment_entry",
+   "description": "Its account for the company receives the amount, e.g. a <b>Noon Clearing</b> bank-type account. Move Noon's payouts from that account to your bank.",
+   "fieldname": "mode_of_payment",
+   "fieldtype": "Link",
+   "label": "Mode of Payment",
+   "mandatory_depends_on": "create_payment_entry",
+   "options": "Mode of Payment"
+  },
+  {
+   "fieldname": "warehouses_section",
+   "fieldtype": "Section Break",
+   "label": "Warehouses"
+  },
+  {
+   "fieldname": "warehouses",
+   "fieldtype": "Table",
+   "label": "Warehouses",
+   "options": "Noon Warehouse Mapping"
+  },
+  {
+   "description": "Only Items with <b>Sync to Noon</b> ticked are sent. Quantity sent = Actual Qty \u2212 Reserved Qty \u2212 Safety Buffer, for the mapped warehouse. Every stock change is pushed within about a minute, with a full resync every 30 minutes.",
+   "fieldname": "stock_section",
+   "fieldtype": "Section Break",
+   "label": "Stock Sync"
+  },
+  {
+   "default": "1",
+   "fieldname": "sync_stock",
+   "fieldtype": "Check",
+   "label": "Sync Stock to Noon"
+  },
+  {
+   "default": "0",
+   "fieldname": "stock_buffer",
+   "fieldtype": "Float",
+   "label": "Safety Buffer Qty",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "column_break_stock",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "last_order_sync_on",
+   "fieldtype": "Datetime",
+   "label": "Orders Last Synced On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_stock_sync_on",
+   "fieldtype": "Datetime",
+   "label": "Stock Last Fully Synced On",
+   "read_only": 1
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-10-07 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Avera",
+ "name": "Noon Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}
