@@ -13,9 +13,14 @@ Normalized order:
     {
         "order_id": str, "customer_order_no": str, "order_date": datetime,
         "marketplace_warehouse": str, "currency": str, "raw": dict,
+        "payment_confirmed": bool (optional),
         "lines": [{"line_id", "sku", "qty", "rate", "marketplace_status",
                    "fulfilment_status", "cancelled": bool, "shipped": bool}],
     }
+
+A line rate of 0 means the marketplace has not sent a price yet (Amazon Pending
+orders): the Sales Order then takes the Price List rate, and is updated to the
+marketplace price (Update Items) just before the Sales Invoice is made.
 
 Each marketplace module exposes `get_order_config()` returning a frappe._dict with
 company, customer, taxes_and_charges, cost_center, invoice_trigger,
@@ -26,12 +31,22 @@ and sku_field (the Item field holding the marketplace SKU).
 import hashlib
 import json
 from collections import defaultdict
+from zoneinfo import ZoneInfo
 
 import frappe
 from frappe import _
-from frappe.utils import flt, get_link_to_form, getdate, now_datetime
+from frappe.utils import (
+	convert_utc_to_system_timezone,
+	flt,
+	get_datetime,
+	get_link_to_form,
+	get_system_timezone,
+	getdate,
+	now_datetime,
+)
 
 INVOICE_ON_ORDER = "On Order Received"
+INVOICE_ON_PAYMENT = "On Payment Confirmed"
 
 
 def get_order_config(marketplace):
@@ -70,6 +85,7 @@ def upsert_order(marketplace, order):
 			"marketplace_warehouse": order.get("marketplace_warehouse"),
 			"warehouse": config.warehouse_map.get(order.get("marketplace_warehouse")),
 			"currency": order.get("currency"),
+			"payment_confirmed": int(bool(order.get("payment_confirmed"))),
 			"payload": payload,
 			"payload_hash": payload_hash,
 			"last_synced_on": now_datetime(),
@@ -151,7 +167,7 @@ def _process_order(doc, config):
 			run_step(cancel_sales_order, doc.sales_order)
 			doc.db_set("status", "Cancelled")
 			return
-		if config.invoice_trigger != INVOICE_ON_ORDER and not all(row.shipped for row in active):
+		if not invoice_trigger_met(doc, config, active):
 			return
 		si = run_step(make_sales_invoice, doc, config, active)
 		doc.db_set({"sales_invoice": si.name, "status": "Invoiced"})
@@ -170,6 +186,14 @@ def _process_order(doc, config):
 		pe = run_step(make_payment_entry, doc, config)
 		if pe:
 			doc.db_set({"payment_entry": pe.name, "status": "Paid"})
+
+
+def invoice_trigger_met(doc, config, active):
+	if config.invoice_trigger == INVOICE_ON_ORDER:
+		return True
+	if config.invoice_trigger == INVOICE_ON_PAYMENT:
+		return bool(doc.payment_confirmed)
+	return all(row.shipped for row in active)
 
 
 def run_step(fn, *args):
@@ -217,17 +241,16 @@ def make_sales_order(doc, config, active):
 	for row in active:
 		grouped[(row.item_code, flt(row.rate))] += flt(row.qty)
 	for (item_code, rate), qty in grouped.items():
-		so.append(
-			"items",
-			{
-				"item_code": item_code,
-				"qty": qty,
-				"rate": rate,
-				"warehouse": doc.warehouse,
-				"delivery_date": order_date,
-				"cost_center": config.cost_center,
-			},
-		)
+		row = {
+			"item_code": item_code,
+			"qty": qty,
+			"warehouse": doc.warehouse,
+			"delivery_date": order_date,
+			"cost_center": config.cost_center,
+		}
+		if rate:
+			row["rate"] = rate
+		so.append("items", row)
 
 	if config.taxes_and_charges:
 		so.taxes_and_charges = config.taxes_and_charges
@@ -249,7 +272,8 @@ def cancel_sales_order(sales_order):
 def make_sales_invoice(doc, config, active):
 	from erpnext.selling.doctype.sales_order.sales_order import make_sales_invoice as map_invoice
 
-	# Match by item only: the Sales Order rate is what gets billed
+	update_sales_order_rates(doc.sales_order, get_marketplace_rates(active))
+
 	remaining = defaultdict(float)
 	for row in active:
 		remaining[row.item_code] += flt(row.qty)
@@ -279,6 +303,40 @@ def make_sales_invoice(doc, config, active):
 	return si
 
 
+def update_sales_order_rates(sales_order, rates):
+	"""Set the Sales Order to the marketplace price (the Update Items button), so the
+	invoice made from it is billed at that price without over-billing errors."""
+	from erpnext.controllers.accounts_controller import update_child_qty_rate
+
+	so = frappe.get_doc("Sales Order", sales_order)
+	precision = so.items[0].precision("rate") if so.items else 2
+	rows = [
+		{
+			"docname": row.name,
+			"item_code": row.item_code,
+			"qty": row.qty,
+			"rate": rates.get(row.item_code, row.rate),
+			"uom": row.uom,
+			"conversion_factor": row.conversion_factor,
+			"delivery_date": row.delivery_date,
+			"description": row.description,
+		}
+		for row in so.items
+	]
+	if any(flt(new["rate"], precision) != flt(row.rate, precision) for new, row in zip(rows, so.items)):
+		update_child_qty_rate("Sales Order", json.dumps(rows, default=str), so.name)
+
+
+def get_marketplace_rates(active):
+	"""{item_code: average marketplace unit price} over lines that have a price"""
+	amount, qty = defaultdict(float), defaultdict(float)
+	for row in active:
+		if flt(row.rate):
+			amount[row.item_code] += flt(row.rate) * flt(row.qty)
+			qty[row.item_code] += flt(row.qty)
+	return {item_code: amount[item_code] / qty[item_code] for item_code in amount}
+
+
 def invoiced_qty(sales_invoice):
 	return sum(
 		frappe.get_all(
@@ -303,6 +361,37 @@ def make_payment_entry(doc, config):
 	pe.insert()
 	pe.submit()
 	return pe
+
+
+def validate_payment_account(settings):
+	"""Settings controller helper: the chosen Mode of Payment needs an account for the company."""
+	if not (settings.create_payment_entry and settings.mode_of_payment and settings.company):
+		return
+
+	if not frappe.db.get_value(
+		"Mode of Payment Account",
+		{"parent": settings.mode_of_payment, "company": settings.company},
+		"default_account",
+	):
+		frappe.throw(
+			_("Set the account for company {0} in Mode of Payment {1} first.").format(
+				settings.company, get_link_to_form("Mode of Payment", settings.mode_of_payment)
+			)
+		)
+
+
+def from_utc_iso(value):
+	"""Marketplace UTC timestamp ('...Z') -> naive datetime in the system time zone"""
+	if not value:
+		return None
+	utc = get_datetime(value.replace("Z", "+00:00")).replace(tzinfo=None)
+	return convert_utc_to_system_timezone(utc).replace(tzinfo=None)
+
+
+def to_utc_iso(value):
+	"""Naive system-time-zone datetime -> marketplace UTC timestamp"""
+	local = get_datetime(value).replace(tzinfo=ZoneInfo(get_system_timezone()))
+	return local.astimezone(ZoneInfo("UTC")).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 @frappe.whitelist()

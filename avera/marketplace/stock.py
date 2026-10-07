@@ -13,7 +13,7 @@ from frappe.utils import flt
 STOCK_QUEUE = "avera:marketplace_stock_queue"
 
 # Marketplace modules exposing push_stock(item_codes)
-MARKETPLACES = ("noon",)
+MARKETPLACES = ("noon", "amazon")
 
 
 def queue_stock_update(doc, method=None):

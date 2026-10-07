@@ -252,10 +252,12 @@ scheduler_events = {
         ],
         "*/5 * * * *": [
             "avera.api.meta_webhook.pull_meta_leads",
-            "avera.marketplace.noon.sync_orders"
+            "avera.marketplace.noon.sync_orders",
+            "avera.marketplace.amazon.sync_orders"
         ],
         "*/30 * * * *": [
-            "avera.marketplace.noon.push_all_stock"
+            "avera.marketplace.noon.push_all_stock",
+            "avera.marketplace.amazon.push_all_stock"
         ]
     },
 # 	"all": [
