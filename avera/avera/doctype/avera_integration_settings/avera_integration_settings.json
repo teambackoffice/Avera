@@ -77,12 +77,14 @@
    "fieldtype": "Column Break"
   },
   {
+   "description": "Needed to reply from ERPNext. Use a permanent System User token with whatsapp_business_messaging permission",
    "fieldname": "whatsapp_access_token",
    "fieldtype": "Password",
    "label": "WhatsApp Access Token",
    "length": 1000
   },
   {
+   "description": "WhatsApp \u2192 API Setup \u2192 Phone number ID of the business number",
    "fieldname": "whatsapp_phone_number_id",
    "fieldtype": "Data",
    "label": "WhatsApp Phone Number ID"
@@ -90,7 +92,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-10-01 12:00:00.000000",
+ "modified": "2026-10-08 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Avera",
  "name": "Avera Integration Settings",

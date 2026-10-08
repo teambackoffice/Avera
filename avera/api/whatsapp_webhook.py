@@ -1,6 +1,7 @@
 import frappe
 import json
 from avera.api.lead_intake import create_lead, meta_verification_response, verify_meta_signature
+from avera.api.whatsapp_chat import log_whatsapp_message, update_message_status
 
 
 @frappe.whitelist(allow_guest=True)
@@ -27,19 +28,38 @@ def whatsapp_webhook():
                 for c in value.get("contacts", [])
             }
 
-            # Delivery/read status updates have no "messages" and are skipped
             for msg in value.get("messages", []):
                 wa_id = msg.get("from")
+                # Meta retries deliveries; skip messages already stored
+                if frappe.db.exists("Communication", {"message_id": msg.get("id")}):
+                    continue
                 try:
-                    # New number -> new Lead; known number -> message added to that Lead as a note
-                    create_lead(
+                    # New number -> new Lead; known number -> same Lead.
+                    # The message itself goes into the Lead's WhatsApp chat.
+                    lead = create_lead(
                         {"name": names.get(wa_id) or "WhatsApp Lead", "phone": "+" + wa_id},
                         channel="WhatsApp",
                         reference_id=msg.get("id"),
-                        message=get_message_text(msg),
                     )
+                    log_whatsapp_message(
+                        lead.name,
+                        get_message_text(msg),
+                        "Received",
+                        "+" + wa_id,
+                        message_id=msg.get("id"),
+                        sender_name=names.get(wa_id) or lead.lead_name,
+                    )
+                    frappe.db.commit()
                 except Exception:
                     frappe.log_error(title=f"WhatsApp message from {wa_id} failed")
+
+            # Delivery/read/failed updates for replies sent from ERPNext
+            for status in value.get("statuses", []):
+                try:
+                    update_message_status(status)
+                    frappe.db.commit()
+                except Exception:
+                    frappe.log_error(title=f"WhatsApp status {status.get('id')} failed")
 
     return {"status": "success"}
 

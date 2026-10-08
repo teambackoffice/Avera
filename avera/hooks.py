@@ -54,6 +54,7 @@ doctype_js = {
     "Delivery Note": "public/js/default_warehouse.js",
     "Sales Invoice": "public/js/default_warehouse.js",
     "Quality Inspection": "public/js/quality_inspection.js",
+    "Lead": "public/js/lead_whatsapp.js",
 }
 doctype_list_js = {
     "Purchase Order": "public/js/purchase_order_list.js",
