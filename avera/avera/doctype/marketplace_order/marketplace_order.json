@@ -9,6 +9,7 @@
   "customer_order_no",
   "column_break_main",
   "status",
+  "payment_confirmed",
   "order_date",
   "marketplace_warehouse",
   "warehouse",
@@ -21,6 +22,12 @@
   "column_break_docs",
   "payment_entry",
   "last_synced_on",
+  "shipment_section",
+  "carrier_code",
+  "carrier_name",
+  "column_break_shipment",
+  "tracking_number",
+  "shipment_confirmed_on",
   "error_section",
   "error",
   "payload_section",
@@ -66,6 +73,13 @@
    "in_standard_filter": 1,
    "label": "Status",
    "options": "Pending\nOrder Created\nInvoiced\nPaid\nCancelled\nNeeds Review\nError",
+   "read_only": 1
+  },
+  {
+   "description": "The marketplace has authorized the payment (Amazon: the order left Pending).",
+   "fieldname": "payment_confirmed",
+   "fieldtype": "Check",
+   "label": "Payment Confirmed",
    "read_only": 1
   },
   {
@@ -144,6 +158,41 @@
    "read_only": 1
   },
   {
+   "depends_on": "eval:doc.marketplace=='Amazon' && doc.marketplace_warehouse=='MFN'",
+   "description": "Orders you ship yourself (FBM) must be confirmed to Amazon with the carrier and tracking number, otherwise Amazon treats them as late.",
+   "fieldname": "shipment_section",
+   "fieldtype": "Section Break",
+   "label": "Shipment"
+  },
+  {
+   "fieldname": "carrier_code",
+   "fieldtype": "Data",
+   "label": "Carrier Code",
+   "read_only": 1
+  },
+  {
+   "fieldname": "carrier_name",
+   "fieldtype": "Data",
+   "label": "Carrier Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_shipment",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "tracking_number",
+   "fieldtype": "Data",
+   "label": "Tracking Number",
+   "read_only": 1
+  },
+  {
+   "fieldname": "shipment_confirmed_on",
+   "fieldtype": "Datetime",
+   "label": "Shipment Confirmed On",
+   "read_only": 1
+  },
+  {
    "collapsible": 1,
    "depends_on": "eval:doc.error",
    "fieldname": "error_section",
@@ -179,7 +228,7 @@
  ],
  "in_create": 1,
  "links": [],
- "modified": "2026-10-06 12:00:00.000000",
+ "modified": "2026-10-07 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Avera",
  "name": "Marketplace Order",
@@ -204,7 +253,8 @@
    "read": 1,
    "report": 1,
    "role": "Sales Manager",
-   "share": 1
+   "share": 1,
+   "write": 1
   },
   {
    "print": 1,

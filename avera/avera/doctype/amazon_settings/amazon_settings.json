@@ -1,0 +1,243 @@
+{
+ "actions": [],
+ "creation": "2026-10-07 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "enabled",
+  "credentials_section",
+  "marketplace",
+  "seller_id",
+  "use_sandbox",
+  "column_break_credentials",
+  "lwa_client_id",
+  "lwa_client_secret",
+  "refresh_token",
+  "orders_section",
+  "company",
+  "customer",
+  "column_break_orders",
+  "taxes_and_charges",
+  "cost_center",
+  "flow_section",
+  "invoice_trigger",
+  "column_break_flow",
+  "create_payment_entry",
+  "mode_of_payment",
+  "warehouses_section",
+  "fbm_warehouse",
+  "column_break_warehouses",
+  "fba_warehouse",
+  "stock_section",
+  "sync_stock",
+  "stock_buffer",
+  "column_break_stock",
+  "last_order_sync_on",
+  "last_stock_sync_on"
+ ],
+ "fields": [
+  {
+   "default": "0",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled"
+  },
+  {
+   "description": "In Seller Central go to <b>Apps and Services \u2192 Develop Apps</b>, create a private app for your own store and authorize it. Copy the LWA Client ID and Client Secret from the app, and the Refresh Token shown after authorizing.",
+   "fieldname": "credentials_section",
+   "fieldtype": "Section Break",
+   "label": "SP-API Credentials"
+  },
+  {
+   "default": "amazon.ae",
+   "fieldname": "marketplace",
+   "fieldtype": "Select",
+   "label": "Marketplace",
+   "options": "amazon.ae\namazon.sa",
+   "reqd": 1
+  },
+  {
+   "description": "Seller Central \u2192 Settings \u2192 Account Info \u2192 Merchant Token. Needed for stock updates.",
+   "fieldname": "seller_id",
+   "fieldtype": "Data",
+   "label": "Seller ID (Merchant Token)"
+  },
+  {
+   "default": "0",
+   "description": "Send API calls to Amazon's sandbox (fixed test responses, no change to your store). Use it only for Test Connection.",
+   "fieldname": "use_sandbox",
+   "fieldtype": "Check",
+   "label": "Use Sandbox"
+  },
+  {
+   "fieldname": "column_break_credentials",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "lwa_client_id",
+   "fieldtype": "Data",
+   "label": "LWA Client ID"
+  },
+  {
+   "fieldname": "lwa_client_secret",
+   "fieldtype": "Password",
+   "label": "LWA Client Secret"
+  },
+  {
+   "fieldname": "refresh_token",
+   "fieldtype": "Password",
+   "label": "Refresh Token",
+   "length": 1000
+  },
+  {
+   "fieldname": "orders_section",
+   "fieldtype": "Section Break",
+   "label": "Order Defaults"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "mandatory_depends_on": "enabled",
+   "options": "Company"
+  },
+  {
+   "description": "Customer used for all Amazon orders, e.g. a customer named <b>Amazon</b>.",
+   "fieldname": "customer",
+   "fieldtype": "Link",
+   "label": "Customer",
+   "mandatory_depends_on": "enabled",
+   "options": "Customer"
+  },
+  {
+   "fieldname": "column_break_orders",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Amazon prices include VAT, so tick <b>Is this Tax included in Basic Rate?</b> on the template's VAT row.",
+   "fieldname": "taxes_and_charges",
+   "fieldtype": "Link",
+   "label": "Sales Taxes and Charges Template",
+   "options": "Sales Taxes and Charges Template"
+  },
+  {
+   "fieldname": "cost_center",
+   "fieldtype": "Link",
+   "label": "Cost Center",
+   "options": "Cost Center"
+  },
+  {
+   "description": "A new Amazon order (status <b>Pending</b>) creates a submitted <b>Sales Order</b>, which reserves the stock. Pending orders have no price yet, so the Sales Order uses your Price List rate; the <b>Sales Invoice</b> is billed at the Amazon price.",
+   "fieldname": "flow_section",
+   "fieldtype": "Section Break",
+   "label": "Order Flow"
+  },
+  {
+   "default": "On Payment Confirmed",
+   "description": "<b>On Payment Confirmed</b>: when the order leaves Pending (Amazon authorized the payment). <b>On Shipment</b>: when every item is shipped.",
+   "fieldname": "invoice_trigger",
+   "fieldtype": "Select",
+   "label": "Create Sales Invoice",
+   "options": "On Payment Confirmed\nOn Shipment\nOn Order Received"
+  },
+  {
+   "fieldname": "column_break_flow",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "create_payment_entry",
+   "fieldtype": "Check",
+   "label": "Create Payment Entry Against Invoice"
+  },
+  {
+   "depends_on": "create_payment_entry",
+   "description": "Its account for the company receives the amount, e.g. an <b>Amazon Clearing</b> bank-type account. Move Amazon's payouts from that account to your bank.",
+   "fieldname": "mode_of_payment",
+   "fieldtype": "Link",
+   "label": "Mode of Payment",
+   "mandatory_depends_on": "create_payment_entry",
+   "options": "Mode of Payment"
+  },
+  {
+   "fieldname": "warehouses_section",
+   "fieldtype": "Section Break",
+   "label": "Warehouses"
+  },
+  {
+   "description": "Orders you ship yourself (MFN) are delivered from here, and its stock is sent to Amazon.",
+   "fieldname": "fbm_warehouse",
+   "fieldtype": "Link",
+   "label": "FBM Warehouse (you ship)",
+   "options": "Warehouse"
+  },
+  {
+   "fieldname": "column_break_warehouses",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Orders Amazon ships (AFN) are delivered from here. Keep it in line with your stock at Amazon's fulfilment centres. Its stock is never sent to Amazon.",
+   "fieldname": "fba_warehouse",
+   "fieldtype": "Link",
+   "label": "FBA Warehouse (Amazon ships)",
+   "options": "Warehouse"
+  },
+  {
+   "description": "Only Items with <b>Sync to Amazon</b> ticked are sent, for your own (FBM) listings. Quantity sent = Actual Qty \u2212 Reserved Qty \u2212 Safety Buffer in the FBM Warehouse. Every stock change is pushed within about a minute, with a full resync every 30 minutes.",
+   "fieldname": "stock_section",
+   "fieldtype": "Section Break",
+   "label": "Stock Sync"
+  },
+  {
+   "default": "1",
+   "fieldname": "sync_stock",
+   "fieldtype": "Check",
+   "label": "Sync Stock to Amazon"
+  },
+  {
+   "default": "0",
+   "fieldname": "stock_buffer",
+   "fieldtype": "Float",
+   "label": "Safety Buffer Qty",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "column_break_stock",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "last_order_sync_on",
+   "fieldtype": "Datetime",
+   "label": "Orders Last Synced On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_stock_sync_on",
+   "fieldtype": "Datetime",
+   "label": "Stock Last Fully Synced On",
+   "read_only": 1
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-10-07 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Avera",
+ "name": "Amazon Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

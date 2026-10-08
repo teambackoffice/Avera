@@ -11,7 +11,6 @@ import json
 import time
 import uuid
 from datetime import timedelta
-from zoneinfo import ZoneInfo
 
 import frappe
 import jwt
@@ -20,14 +19,12 @@ from frappe import _
 from frappe.utils import (
 	add_days,
 	cint,
-	convert_utc_to_system_timezone,
 	flt,
 	get_datetime,
-	get_system_timezone,
 	now_datetime,
 )
 
-from avera.marketplace.orders import upsert_order
+from avera.marketplace.orders import from_utc_iso, to_utc_iso, upsert_order
 from avera.marketplace.stock import get_available_qty
 
 BASE_URL = "https://noon-api-gateway.noon.partners"
@@ -257,18 +254,6 @@ def normalize_order(order):
 		"lines": lines,
 		"raw": order,
 	}
-
-
-def from_utc_iso(value):
-	if not value:
-		return None
-	utc = get_datetime(value.replace("Z", "+00:00")).replace(tzinfo=None)
-	return convert_utc_to_system_timezone(utc).replace(tzinfo=None)
-
-
-def to_utc_iso(value):
-	local = get_datetime(value).replace(tzinfo=ZoneInfo(get_system_timezone()))
-	return local.astimezone(ZoneInfo("UTC")).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 # ------------------------------------------------------------------ stock
