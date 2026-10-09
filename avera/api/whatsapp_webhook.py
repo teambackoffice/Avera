@@ -1,7 +1,11 @@
 import frappe
 import json
 from avera.api.lead_intake import create_lead, meta_verification_response, verify_meta_signature
-from avera.api.whatsapp_chat import log_whatsapp_message, update_message_status
+from avera.api.whatsapp_chat import (
+    get_incoming_attachment,
+    log_whatsapp_message,
+    update_message_status,
+)
 
 
 @frappe.whitelist(allow_guest=True)
@@ -41,13 +45,21 @@ def whatsapp_webhook():
                         channel="WhatsApp",
                         reference_id=msg.get("id"),
                     )
+                    # Photos, videos, voice notes and documents are saved on the Lead
+                    attachment = get_incoming_attachment(msg, lead.name)
+                    text = (
+                        (msg.get(msg.get("type"), {}) or {}).get("caption")
+                        if attachment
+                        else get_message_text(msg)
+                    )
                     log_whatsapp_message(
                         lead.name,
-                        get_message_text(msg),
+                        text,
                         "Received",
                         "+" + wa_id,
                         message_id=msg.get("id"),
                         sender_name=names.get(wa_id) or lead.lead_name,
+                        attachment=attachment,
                     )
                     frappe.db.commit()
                 except Exception:

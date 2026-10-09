@@ -25,16 +25,25 @@ function avera_open_whatsapp_chat(frm) {
             { fieldtype: "HTML", fieldname: "chat" },
             { fieldtype: "HTML", fieldname: "window_note" },
             { fieldtype: "Small Text", fieldname: "message", label: __("Reply") },
+            {
+                fieldtype: "Attach",
+                fieldname: "attachment",
+                label: __("Attachment"),
+                description: __("Photo (JPG/PNG, max 5 MB), video (MP4, max 16 MB), audio or document (max 100 MB). The reply text is sent as its caption."),
+            },
         ],
         primary_action_label: __("Send"),
         primary_action(values) {
-            if (!(values.message || "").trim()) return;
+            if (!(values.message || "").trim() && !values.attachment) return;
             dialog.get_primary_btn().prop("disabled", true);
             frappe.call({
                 method: "avera.api.whatsapp_chat.send_whatsapp_message",
-                args: { lead: frm.doc.name, message: values.message },
+                args: { lead: frm.doc.name, message: values.message, file_url: values.attachment },
+                freeze: !!values.attachment,
+                freeze_message: __("Sending attachment..."),
                 callback() {
                     dialog.set_value("message", "");
+                    dialog.set_value("attachment", "");
                     avera_load_whatsapp_messages(dialog);
                 },
                 always() {
