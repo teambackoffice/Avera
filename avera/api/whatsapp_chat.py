@@ -1,7 +1,10 @@
+import mimetypes
+
 import frappe
 import requests
 from frappe import _
 from frappe.utils import escape_html, get_fullname
+from frappe.utils.file_manager import save_file
 
 from avera.avera.doctype.avera_integration_settings.avera_integration_settings import (
     get_integration_setting,
@@ -13,15 +16,48 @@ CHAT_SUBJECT = "WhatsApp"
 # Meta message status -> Communication delivery_status
 STATUS_MAP = {"sent": "Sent", "delivered": "Sent", "read": "Read", "failed": "Error"}
 
+MEDIA_TYPES = ("image", "video", "audio", "document", "sticker")
+# WhatsApp size limits per media type (bytes)
+MEDIA_LIMITS = {"image": 5, "video": 16, "audio": 16, "document": 100}
+MEDIA_LIMITS = {k: v * 1024 * 1024 for k, v in MEDIA_LIMITS.items()}
 
-def log_whatsapp_message(lead, text, sent_or_received, phone, message_id=None, sender_name=None):
-    """Store one WhatsApp message as a Chat Communication on the Lead (shows in its timeline)."""
+
+def get_media_type(mime):
+    """WhatsApp only shows JPEG/PNG as photos and MP4/3GPP as videos; anything else goes as a document."""
+    if mime in ("image/jpeg", "image/png"):
+        return "image"
+    if mime in ("video/mp4", "video/3gpp"):
+        return "video"
+    if mime and mime.startswith("audio/"):
+        return "audio"
+    return "document"
+
+
+def attachment_html(file_url, file_name, is_image=False):
+    url, name = escape_html(file_url), escape_html(file_name or "attachment")
+    if is_image:
+        return (
+            f'<a href="{url}" target="_blank"><img src="{url}" alt="{name}" '
+            f'style="max-width: 220px; max-height: 220px; border-radius: 6px;"></a>'
+        )
+    return f'<a href="{url}" target="_blank">📎 {name}</a>'
+
+
+def log_whatsapp_message(
+    lead, text, sent_or_received, phone, message_id=None, sender_name=None, attachment=None
+):
+    """Store one WhatsApp message as a Chat Communication on the Lead (shows in its timeline).
+    attachment: optional dict with file_url, file_name, is_image."""
+    content = escape_html(text or "").replace("\n", "<br>")
+    if attachment:
+        content = "<br>".join(filter(None, [attachment_html(**attachment), content]))
+
     comm = frappe.get_doc({
         "doctype": "Communication",
         "communication_type": "Communication",
         "communication_medium": "Chat",
         "subject": CHAT_SUBJECT,
-        "content": escape_html(text or "").replace("\n", "<br>"),
+        "content": content,
         "sent_or_received": sent_or_received,
         "sender_full_name": sender_name,
         "phone_no": phone,
@@ -39,6 +75,36 @@ def log_whatsapp_message(lead, text, sent_or_received, phone, message_id=None, s
         "avera_whatsapp_message", {"lead": lead}, doctype="Lead", docname=lead, after_commit=True
     )
     return comm
+
+
+def get_incoming_attachment(msg, lead):
+    """Download a photo/video/voice note/document a customer sent and attach it to the Lead."""
+    msg_type = msg.get("type")
+    if msg_type not in MEDIA_TYPES:
+        return None
+
+    media = msg.get(msg_type) or {}
+    token = get_integration_setting("whatsapp_access_token")
+    if not (media.get("id") and token):
+        return None
+
+    headers = {"Authorization": f"Bearer {token}"}
+    try:
+        info = requests.get(f"{GRAPH_URL}/{media['id']}", headers=headers, timeout=20).json()
+        response = requests.get(info["url"], headers=headers, timeout=60)
+        response.raise_for_status()
+    except Exception:
+        frappe.log_error(title=f"WhatsApp media {media.get('id')} download failed")
+        return None
+
+    mime = (media.get("mime_type") or info.get("mime_type") or "").split(";")[0]
+    file_name = media.get("filename") or f"whatsapp-{msg_type}{mimetypes.guess_extension(mime) or ''}"
+    file_doc = save_file(file_name, response.content, "Lead", lead, is_private=1)
+    return {
+        "file_url": file_doc.file_url,
+        "file_name": file_doc.file_name,
+        "is_image": msg_type in ("image", "sticker"),
+    }
 
 
 def update_message_status(status):
@@ -92,13 +158,33 @@ def get_whatsapp_messages(lead):
     )
 
 
+def call_graph(method, url, token, to, **kwargs):
+    """Call the WhatsApp Graph API and turn any failure into a readable error for the user."""
+    try:
+        response = requests.request(
+            method, url, headers={"Authorization": f"Bearer {token}"}, timeout=60, **kwargs
+        )
+        data = response.json()
+    except Exception:
+        frappe.log_error(title=f"WhatsApp send to {to} failed")
+        frappe.throw(_("Could not reach WhatsApp. Please try again."))
+
+    if response.status_code >= 400 or data.get("error"):
+        error = data.get("error") or {}
+        frappe.log_error(title=f"WhatsApp send to {to} failed", message=frappe.as_json(data))
+        frappe.throw(
+            _("WhatsApp did not accept the message: {0}").format(error.get("message") or response.status_code)
+        )
+    return data
+
+
 @frappe.whitelist(methods=["POST"])
-def send_whatsapp_message(lead, message):
+def send_whatsapp_message(lead, message=None, file_url=None):
     frappe.has_permission("Lead", "write", lead, throw=True)
 
     message = (message or "").strip()
-    if not message:
-        frappe.throw(_("Message is empty"))
+    if not (message or file_url):
+        frappe.throw(_("Type a message or attach a file"))
 
     phone = frappe.db.get_value("Lead", lead, "whatsapp_no") or frappe.db.get_value(
         "Lead", lead, "mobile_no"
@@ -114,31 +200,65 @@ def send_whatsapp_message(lead, message):
         )
 
     to = "".join(ch for ch in phone if ch.isdigit())
-    try:
-        response = requests.post(
-            f"{GRAPH_URL}/{phone_number_id}/messages",
-            headers={"Authorization": f"Bearer {token}"},
-            json={
-                "messaging_product": "whatsapp",
-                "recipient_type": "individual",
-                "to": to,
-                "type": "text",
-                "text": {"body": message},
-            },
-            timeout=20,
-        )
-        data = response.json()
-    except Exception:
-        frappe.log_error(title=f"WhatsApp send to {to} failed")
-        frappe.throw(_("Could not reach WhatsApp. Please try again."))
+    payload = {"messaging_product": "whatsapp", "recipient_type": "individual", "to": to}
+    attachment = None
 
-    if response.status_code >= 400 or data.get("error"):
-        error = data.get("error") or {}
-        frappe.log_error(title=f"WhatsApp send to {to} failed", message=frappe.as_json(data))
-        frappe.throw(_("WhatsApp did not accept the message: {0}").format(error.get("message") or response.status_code))
+    if file_url:
+        file_doc = frappe.get_doc("File", {"file_url": file_url})
+        frappe.has_permission("File", "read", doc=file_doc, throw=True)
+
+        content = file_doc.get_content()
+        if isinstance(content, str):
+            content = content.encode()
+        mime = mimetypes.guess_type(file_doc.file_name)[0] or "application/octet-stream"
+        media_type = get_media_type(mime)
+        if len(content) > MEDIA_LIMITS[media_type]:
+            frappe.throw(
+                _("File is too large for WhatsApp (max {0} MB for {1})").format(
+                    MEDIA_LIMITS[media_type] // (1024 * 1024), media_type
+                )
+            )
+
+        # 1. Upload the file to WhatsApp, 2. send it by its media id
+        media_id = call_graph(
+            "POST",
+            f"{GRAPH_URL}/{phone_number_id}/media",
+            token,
+            to,
+            data={"messaging_product": "whatsapp", "type": mime},
+            files={"file": (file_doc.file_name, content, mime)},
+        ).get("id")
+
+        media = {"id": media_id}
+        if message and media_type != "audio":  # voice notes cannot have a caption
+            media["caption"] = message
+        if media_type == "document":
+            media["filename"] = file_doc.file_name
+        payload.update({"type": media_type, media_type: media})
+
+        # Keep the file on the Lead as well
+        if not file_doc.attached_to_doctype:
+            file_doc.db_set({"attached_to_doctype": "Lead", "attached_to_name": lead})
+        attachment = {
+            "file_url": file_doc.file_url,
+            "file_name": file_doc.file_name,
+            "is_image": media_type == "image",
+        }
+    else:
+        payload.update({"type": "text", "text": {"body": message}})
+
+    data = call_graph("POST", f"{GRAPH_URL}/{phone_number_id}/messages", token, to, json=payload)
 
     message_id = ((data.get("messages") or [{}])[0]).get("id")
+    # A voice note has no caption, so its text is not shown to the customer
+    text = message if not attachment or payload["type"] != "audio" else ""
     comm = log_whatsapp_message(
-        lead, message, "Sent", phone, message_id, sender_name=get_fullname(frappe.session.user)
+        lead,
+        text,
+        "Sent",
+        phone,
+        message_id,
+        sender_name=get_fullname(frappe.session.user),
+        attachment=attachment,
     )
     return comm.name
