@@ -22,5 +22,11 @@ frappe.ui.form.on("Employee", {
                     });
             }, "Actions");
         }
+
+        if (!frm.is_new()) {
+            frm.add_custom_button("End of Service", () => {
+                frappe.new_doc("End of Service", { employee: frm.doc.name });
+            }, "Actions");
+        }
     }
 });
