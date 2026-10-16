@@ -1,6 +1,7 @@
 // WhatsApp chat on the Lead: read incoming messages and reply from ERPNext
 frappe.ui.form.on("Lead", {
     refresh(frm) {
+        if (!frm.is_new()) avera_mark_whatsapp_alerts_read(frm.doc.name);
         if (frm.is_new() || !(frm.doc.whatsapp_no || frm.doc.mobile_no)) return;
 
         frm.add_custom_button(__("WhatsApp Chat"), () => avera_open_whatsapp_chat(frm));
@@ -16,6 +17,18 @@ frappe.ui.form.on("Lead", {
         }
     },
 });
+
+// Clear this Lead's WhatsApp alerts from the bell once the user opens it
+function avera_mark_whatsapp_alerts_read(lead) {
+    frappe.xcall("avera.api.whatsapp_chat.mark_whatsapp_alerts_read", { lead }).then((names) => {
+        if (!names || !names.length) return;
+        names.forEach((name) =>
+            $(`.notification-item[data-name="${name}"]`).removeClass("unread")
+        );
+        const bell = frappe.app?.sidebar?.notifications?.tabs?.notifications;
+        bell && bell.update_count_badge(Math.max(bell.unread_count - names.length, 0));
+    });
+}
 
 function avera_open_whatsapp_chat(frm) {
     const dialog = new frappe.ui.Dialog({

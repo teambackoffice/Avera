@@ -206,6 +206,27 @@ def get_whatsapp_messages(lead):
     )
 
 
+
+@frappe.whitelist()
+def mark_whatsapp_alerts_read(lead):
+    """Opening the Lead counts as reading its WhatsApp alerts in the bell."""
+    names = frappe.get_all(
+        "Notification Log",
+        filters={
+            "for_user": frappe.session.user,
+            "document_type": "Lead",
+            "document_name": lead,
+            "read": 0,
+            "subject": ("like", "%WhatsApp%"),
+        },
+        pluck="name",
+    )
+    if names:
+        frappe.db.set_value(
+            "Notification Log", {"name": ("in", names)}, "read", 1, update_modified=False
+        )
+    return names
+
 def call_graph(method, url, token, to, **kwargs):
     """Call the WhatsApp Graph API and turn any failure into a readable error for the user."""
     try:
