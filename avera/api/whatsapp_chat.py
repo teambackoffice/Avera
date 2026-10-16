@@ -4,7 +4,9 @@ import frappe
 import requests
 from frappe import _
 from frappe.utils import escape_html, get_fullname
+from frappe.desk.doctype.notification_log.notification_log import enqueue_create_notification
 from frappe.utils.file_manager import save_file
+from frappe.utils.user import get_users_with_role
 
 from avera.avera.doctype.avera_integration_settings.avera_integration_settings import (
     get_integration_setting,
@@ -72,9 +74,54 @@ def log_whatsapp_message(
 
     # Refresh the chat window for anyone who has this Lead open
     frappe.publish_realtime(
-        "avera_whatsapp_message", {"lead": lead}, doctype="Lead", docname=lead, after_commit=True
+        "avera_whatsapp_message",
+        {"lead": lead, "is_incoming": sent_or_received == "Received"},
+        doctype="Lead",
+        docname=lead,
+        after_commit=True,
     )
+    if sent_or_received == "Received":
+        notify_incoming_message(lead, text, sender_name, bool(attachment))
     return comm
+
+
+def get_alert_recipients(lead):
+    """Lead owner and assignees; Sales Managers when nobody owns the Lead yet."""
+    lead_owner, assign = frappe.db.get_value("Lead", lead, ["lead_owner", "_assign"])
+    users = set(frappe.parse_json(assign or "[]"))
+    if lead_owner:
+        users.add(lead_owner)
+    if not users:
+        users.update(get_users_with_role("Sales Manager"))
+    users.discard("Guest")
+    return list(users)
+
+
+def notify_incoming_message(lead, text, sender_name=None, has_attachment=False):
+    """Bell notification + desk pop-up for a new WhatsApp message from a customer."""
+    users = get_alert_recipients(lead)
+    if not users:
+        return
+
+    preview = (text or "").strip() or (_("Sent an attachment") if has_attachment else "")
+    preview = preview[:100] + ("…" if len(preview) > 100 else "")
+    sender = sender_name or lead
+
+    enqueue_create_notification(users, {
+        "type": "Alert",
+        "document_type": "Lead",
+        "document_name": lead,
+        "subject": _("New WhatsApp message from {0}").format(frappe.bold(escape_html(sender))),
+        "email_content": escape_html(preview),
+    })
+
+    for user in users:
+        frappe.publish_realtime(
+            "avera_whatsapp_alert",
+            {"lead": lead, "sender": sender, "preview": preview},
+            user=user,
+            after_commit=True,
+        )
 
 
 def get_incoming_attachment(msg, lead):
