@@ -91,9 +91,10 @@ def get_alert_recipients(lead):
     users = set(frappe.parse_json(assign or "[]"))
     if lead_owner:
         users.add(lead_owner)
+    # Webhook-created Leads are owned by Guest, who can't receive alerts
+    users.discard("Guest")
     if not users:
         users.update(get_users_with_role("Sales Manager"))
-    users.discard("Guest")
     return list(users)
 
 
