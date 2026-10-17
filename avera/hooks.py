@@ -159,6 +159,8 @@ override_doctype_class = {
 
     "Quality Inspection":
         "avera.overrides.quality_inspection.QualityInspection",
+    "Gratuity":
+        "avera.overrides.gratuity.Gratuity",
 }
 
 # Document Events

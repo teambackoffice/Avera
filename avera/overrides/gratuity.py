@@ -1,0 +1,109 @@
+import frappe
+from frappe import _, bold
+from frappe.utils import date_diff, flt, getdate
+
+from hrms.payroll.doctype.gratuity.gratuity import Gratuity as StandardGratuity
+from hrms.payroll.doctype.gratuity.gratuity import get_last_salary_slip
+
+MIN_SERVICE_YEARS = 1
+DAYS_PER_YEAR = 365
+DAYS_PER_MONTH = 30  # daily basic wage = monthly basic / 30
+
+BASIC_COMPONENT = "Basic"
+UNPAID_LEAVE_TYPES = {"Unpaid Leave"}  # in addition to Leave Types flagged is_lwp
+
+FIRST_BAND_YEARS = 5
+FIRST_BAND_DAYS = 21  # days of basic per year for years 1-5
+LATER_BAND_DAYS = 30  # days of basic per year beyond 5 years
+MAX_MONTHS_OF_BASIC = 24
+
+
+class Gratuity(StandardGratuity):
+	"""UAE end-of-service gratuity.
+
+	Replaces the Gratuity Rule slab calculation, so resignation and termination
+	use the same bands:
+	- at least 1 year of continuous service (unpaid absences excluded)
+	- 21 days of last drawn basic salary per year for years 1-5, 30 days beyond
+	- capped at 24 months of basic salary
+	"""
+
+	@frappe.whitelist()
+	def calculate_work_experience_and_amount(self) -> dict:
+		current_work_experience = self.get_work_experience()
+		return {
+			"current_work_experience": current_work_experience,
+			"amount": self.get_gratuity_amount(current_work_experience),
+		}
+
+	def get_work_experience(self) -> float:
+		return flt(self.get_total_working_days() / DAYS_PER_YEAR, self.precision("current_work_experience"))
+
+	def get_total_working_days(self) -> float:
+		joining_date, relieving_date = frappe.db.get_value(
+			"Employee", self.employee, ["date_of_joining", "relieving_date"]
+		)
+		last_working_date = relieving_date or self.posting_date
+
+		if not (joining_date and last_working_date):
+			frappe.throw(_("Employee {0} needs a joining date and a relieving date.").format(self.employee))
+
+		service_days = date_diff(getdate(last_working_date), getdate(joining_date)) + 1
+		return service_days - self.get_unpaid_absence_days(last_working_date)
+
+	def get_unpaid_absence_days(self, last_working_date) -> float:
+		unpaid_leave_types = set(frappe.get_all("Leave Type", filters={"is_lwp": 1}, pluck="name"))
+		unpaid_leave_types |= UNPAID_LEAVE_TYPES
+
+		attendance = frappe.qb.DocType("Attendance")
+		days = (
+			frappe.qb.from_(attendance)
+			.select(attendance.name)
+			.where(
+				(attendance.docstatus == 1)
+				& (attendance.employee == self.employee)
+				& (attendance.attendance_date <= getdate(last_working_date))
+				& (
+					(attendance.status == "Absent")
+					| ((attendance.status == "On Leave") & attendance.leave_type.isin(list(unpaid_leave_types)))
+				)
+			)
+		).run()
+		return len(days)
+
+	def get_gratuity_amount(self, experience: float) -> float:
+		if experience < MIN_SERVICE_YEARS:
+			frappe.msgprint(
+				_("Not eligible: {0} has only {1} years of service (minimum is {2} year).").format(
+					self.employee, experience, MIN_SERVICE_YEARS
+				),
+				indicator="orange",
+			)
+			return 0
+
+		monthly_basic = self.get_total_component_amount()
+		daily_basic = monthly_basic / DAYS_PER_MONTH
+
+		first_band_years = min(experience, FIRST_BAND_YEARS)
+		later_band_years = max(experience - FIRST_BAND_YEARS, 0)
+		gratuity_days = first_band_years * FIRST_BAND_DAYS + later_band_years * LATER_BAND_DAYS
+
+		amount = min(daily_basic * gratuity_days, monthly_basic * MAX_MONTHS_OF_BASIC)
+		return flt(amount, self.precision("amount"))
+
+	def get_total_component_amount(self) -> float:
+		"""Last drawn monthly basic salary, excluding all allowances."""
+		salary_slip = get_last_salary_slip(self.employee)
+		if not salary_slip:
+			frappe.throw(_("No Salary Slip found for Employee: {0}").format(bold(self.employee)))
+
+		basic = sum(
+			flt(row.default_amount) for row in salary_slip.earnings if row.salary_component == BASIC_COMPONENT
+		)
+		if not basic:
+			frappe.throw(
+				_("No {0} component found in the last Salary Slip {1}").format(
+					bold(BASIC_COMPONENT), bold(salary_slip.name)
+				)
+			)
+		return basic
