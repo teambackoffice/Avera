@@ -99,6 +99,7 @@ doctype_list_js = {
 # before_install = "avera.install.before_install"
 # after_install = "avera.install.after_install"
 after_migrate = "avera.install.after_migrate"
+boot_session = "avera.boot.boot_session"
 
 # Uninstallation
 # ------------
