@@ -18,7 +18,11 @@ def get_default_warehouses(company):
 
 
 def get_default_source_warehouse(company):
-    # Stock Settings default warehouse, or the warehouse with the same name in the given company
+    # Newer ERPNext v16 moved Default Warehouse from Stock Settings to Company
+    if frappe.get_meta("Company").has_field("default_warehouse"):
+        return frappe.get_cached_value("Company", company, "default_warehouse")
+
+    # Older ERPNext: Stock Settings default warehouse, or the warehouse with the same name in the given company
     default = frappe.db.get_single_value("Stock Settings", "default_warehouse")
     if not default:
         return None
