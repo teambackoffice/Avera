@@ -51,7 +51,7 @@ doctype_js = {
     "Warranty": "public/js/warranty.js",
     "Purchase Receipt": ["public/js/purchase_receipt.js", "public/js/default_warehouse.js"],
     "Sales Order": "public/js/default_warehouse.js",
-    "Delivery Note": "public/js/default_warehouse.js",
+    "Delivery Note": ["public/js/default_warehouse.js", "public/js/delivery_note.js"],
     "Sales Invoice": "public/js/default_warehouse.js",
     "Quality Inspection": "public/js/quality_inspection.js",
     "Lead": "public/js/lead_whatsapp.js",
