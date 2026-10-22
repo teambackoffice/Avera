@@ -15,8 +15,10 @@ HIDDEN_WORKSPACE_LINKS = {
 # workspace cards / sidebar sections removed together with all their links (POS group also holds Loyalty)
 HIDDEN_WORKSPACE_SECTIONS = ["Point of Sale", "POS"]
 
-# POS is not used: only Administrator may open these, so search and direct URLs are blocked as well
+# POS and Material Request are not used: only Administrator may open these, so search and direct URLs are blocked as well
+# (auto reorder still creates Material Requests, the scheduler runs as Administrator)
 BLOCKED_DOCTYPES = [
+    "Material Request",
     "POS Invoice",
     "POS Profile",
     "POS Settings",
