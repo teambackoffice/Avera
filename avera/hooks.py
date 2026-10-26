@@ -55,6 +55,7 @@ doctype_js = {
     "Sales Invoice": "public/js/default_warehouse.js",
     "Quality Inspection": "public/js/quality_inspection.js",
     "Lead": "public/js/lead_whatsapp.js",
+    "Leave Allocation": "public/js/leave_allocation.js",
 }
 doctype_list_js = {
     "Purchase Order": "public/js/purchase_order_list.js",
@@ -158,6 +159,9 @@ override_doctype_class = {
     "Leave Allocation":
         "avera.overrides.leave_allocation.LeaveAllocation",
 
+    "Leave Type":
+        "avera.overrides.leave_type.LeaveType",
+
     "Quality Inspection":
         "avera.overrides.quality_inspection.QualityInspection",
     "Gratuity":
@@ -173,6 +177,9 @@ doc_events = {
     },
     "Purchase Order": {
         "validate": "avera.api.purchase_order.validate_purchase_order_status"
+    },
+    "Leave Application": {
+        "validate": "avera.overrides.leave_application.validate_allocated_lwp_balance"
     },
     "Salary Slip": {
         "validate": [

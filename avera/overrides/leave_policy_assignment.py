@@ -3,7 +3,10 @@ from frappe.utils import add_days, add_months, getdate
 
 from hrms.hr.doctype.leave_policy_assignment.leave_policy_assignment import (
     LeavePolicyAssignment as StandardLeavePolicyAssignment,
+    get_leave_type_details,
 )
+
+from avera.overrides.leave_type import ALLOCATED_LWP_LEAVE_TYPES
 
 
 # Leave types that follow an individual "Date of Joining" anniversary cycle
@@ -121,6 +124,33 @@ class LeavePolicyAssignment(StandardLeavePolicyAssignment):
                     ),
                     title=frappe._("Leave Policy Assignment Overlap"),
                 )
+
+    def grant_leave_alloc_for_employee(self):
+        """
+        Standard HRMS skips every Leave Without Pay type here. Also allocate
+        the LWP types that carry a fixed allocation (Unpaid Leave).
+        """
+        leave_allocations = super().grant_leave_alloc_for_employee()
+
+        leave_type_details = get_leave_type_details()
+        leave_policy = frappe.get_doc("Leave Policy", self.leave_policy)
+        date_of_joining = frappe.db.get_value("Employee", self.employee, "date_of_joining")
+
+        for leave_policy_detail in leave_policy.leave_policy_details:
+            leave_details = leave_type_details.get(leave_policy_detail.leave_type)
+
+            if leave_details.is_lwp and leave_details.name in ALLOCATED_LWP_LEAVE_TYPES:
+                leave_allocation, new_leaves_allocated = self.create_leave_allocation(
+                    leave_policy_detail.annual_allocation,
+                    leave_details,
+                    date_of_joining,
+                )
+                leave_allocations[leave_details.name] = {
+                    "name": leave_allocation,
+                    "leaves": new_leaves_allocated,
+                }
+
+        return leave_allocations
 
     def create_leave_allocation(self, annual_allocation, leave_details, date_of_joining):
         """
