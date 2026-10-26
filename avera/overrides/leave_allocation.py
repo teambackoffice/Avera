@@ -4,10 +4,35 @@ from hrms.hr.doctype.leave_allocation.leave_allocation import (
     LeaveAllocation as StandardLeaveAllocation,
 )
 
+from avera.overrides.leave_type import ALLOCATED_LWP_LEAVE_TYPES
+
 JOINING_DATE_LEAVE_TYPES = {"Unpaid Leave", "Sick Leave"}
 
 
+@frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
+def leave_type_query(doctype, txt, searchfield, start, page_len, filters):
+    """Leave Allocation's leave type picker: non-LWP types plus allocated LWP types."""
+    LeaveType = frappe.qb.DocType("Leave Type")
+    return (
+        frappe.qb.from_(LeaveType)
+        .select(LeaveType.name)
+        .where(
+            ((LeaveType.is_lwp == 0) | LeaveType.name.isin(list(ALLOCATED_LWP_LEAVE_TYPES)))
+            & LeaveType.name.like(f"%{txt}%")
+        )
+        .orderby(LeaveType.name)
+        .limit(page_len)
+        .offset(start)
+    ).run()
+
+
 class LeaveAllocation(StandardLeaveAllocation):
+
+    def validate_lwp(self):
+        if self.leave_type in ALLOCATED_LWP_LEAVE_TYPES:
+            return
+        return super().validate_lwp()
 
     def validate_leave_allocation_days(self):
         """
