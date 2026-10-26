@@ -207,7 +207,12 @@ doc_events = {
             "avera.qc.quality_inspection.sync_status_from_readings",
             "avera.qc.quality_inspection.validate_parameters_verified",
         ],
-        "on_submit": "avera.qc.purchase_receipt.submit_purchase_receipt_on_qc_approval"
+        "on_update": "avera.qc.quality_inspection.sync_qi_status_to_reference",
+        "on_submit": [
+            "avera.qc.quality_inspection.sync_qi_status_to_reference",
+            "avera.qc.purchase_receipt.submit_purchase_receipt_on_qc_approval",
+        ],
+        "on_cancel": "avera.qc.quality_inspection.sync_qi_status_to_reference",
     },
     "Delivery Note": {
         "before_validate": [

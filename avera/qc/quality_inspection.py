@@ -46,3 +46,56 @@ def validate_parameters_verified(doc, method):
             ),
             title=_("Parameters Not Verified"),
         )
+
+
+QI_STATUS_FIELD = "custom_qi_status"
+QI_STATUS_DOCTYPES = ("Purchase Receipt", "Delivery Note")
+
+
+def setup_qi_status_fields():
+    from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+    field = {
+        "fieldname": QI_STATUS_FIELD,
+        "fieldtype": "Data",
+        "label": "QI Status",
+        "fetch_from": "quality_inspection.status",
+        "read_only": 1,
+        "allow_on_submit": 1,
+        "no_copy": 1,
+        "in_list_view": 1,
+        "columns": 1,
+        "insert_after": "quality_inspection",
+    }
+    create_custom_fields({f"{dt} Item": [field] for dt in QI_STATUS_DOCTYPES}, update=True)
+
+
+def sync_qi_status_to_reference(doc, method=None):
+    """Show the inspection status on the Purchase Receipt / Delivery Note item row it inspects."""
+    if doc.reference_type not in QI_STATUS_DOCTYPES or not doc.reference_name:
+        return
+
+    status = "" if doc.docstatus == 2 else (doc.status or "")
+    item_doctype = f"{doc.reference_type} Item"
+    filters = {"parent": doc.reference_name, "parenttype": doc.reference_type}
+    if doc.child_row_reference:
+        filters["name"] = doc.child_row_reference
+    else:
+        filters["quality_inspection"] = doc.name
+    frappe.db.set_value(item_doctype, filters, QI_STATUS_FIELD, status, update_modified=False)
+
+
+def backfill_qi_status():
+    for doctype in QI_STATUS_DOCTYPES:
+        for row in frappe.get_all(
+            f"{doctype} Item",
+            filters={"quality_inspection": ["is", "set"]},
+            fields=["name", "quality_inspection"],
+        ):
+            status, docstatus = frappe.db.get_value(
+                "Quality Inspection", row.quality_inspection, ["status", "docstatus"]
+            ) or (None, None)
+            frappe.db.set_value(
+                f"{doctype} Item", row.name, QI_STATUS_FIELD,
+                "" if docstatus == 2 else (status or ""), update_modified=False,
+            )
