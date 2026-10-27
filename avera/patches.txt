@@ -4,3 +4,7 @@
 
 [post_model_sync]
 # Patches added in this section will be executed after doctypes are migrated
+avera.patches.add_purchase_order_reference
+avera.patches.purchase_order_reference_as_link
+avera.patches.add_sales_order_reference
+avera.patches.add_qi_status_to_items
