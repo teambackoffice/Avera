@@ -56,6 +56,7 @@ doctype_js = {
     "Quality Inspection": "public/js/quality_inspection.js",
     "Lead": "public/js/lead_whatsapp.js",
     "Leave Allocation": "public/js/leave_allocation.js",
+    "Landed Cost Voucher": "public/js/landed_cost_voucher.js",
 }
 doctype_list_js = {
     "Purchase Order": "public/js/purchase_order_list.js",
@@ -166,6 +167,8 @@ override_doctype_class = {
         "avera.overrides.quality_inspection.QualityInspection",
     "Gratuity":
         "avera.overrides.gratuity.Gratuity",
+    "Landed Cost Voucher":
+        "avera.overrides.landed_cost_voucher.LandedCostVoucher",
 }
 
 # Document Events
@@ -194,8 +197,14 @@ doc_events = {
             "avera.api.purchase_order_reference.set_purchase_order_from_items",
         ],
         "on_update": "avera.qc.purchase_receipt.create_quality_inspections",
-        "before_submit": "avera.qc.purchase_receipt.validate_qc_approved",
-        "on_submit": "avera.api.warranty.create_warranty_from_purchase_receipt"
+        "before_submit": [
+            "avera.qc.purchase_receipt.validate_qc_approved",
+            "avera.overrides.purchase_receipt.validate_landed_cost_voucher_before_submit",
+        ],
+        "on_submit": [
+            "avera.api.warranty.create_warranty_from_purchase_receipt",
+            "avera.overrides.purchase_receipt.submit_draft_landed_cost_vouchers",
+        ]
     },
     "Quality Inspection": {
         "before_validate": [
