@@ -74,6 +74,9 @@ def sync_qi_status_to_reference(doc, method=None):
     """Show the inspection status on the Purchase Receipt / Delivery Note item row it inspects."""
     if doc.reference_type not in QI_STATUS_DOCTYPES or not doc.reference_name:
         return
+    if not frappe.get_meta(f"{doc.reference_type} Item").has_field(QI_STATUS_FIELD):
+        # column is added by the avera.patches.add_qi_status_to_items patch (bench migrate)
+        return
 
     status = "" if doc.docstatus == 2 else (doc.status or "")
     item_doctype = f"{doc.reference_type} Item"
