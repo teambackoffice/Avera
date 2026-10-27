@@ -45,3 +45,37 @@ class LandedCostVoucher(ERPNextLandedCostVoucher):
 						d.idx, frappe.bold(d.receipt_document), frappe.bold(company)
 					)
 				)
+
+
+@frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
+def purchase_receipt_without_lcv_query(doctype, txt, searchfield, start, page_len, filters):
+	"""Receipt picker of the Landed Cost Voucher: only Purchase Receipts that have no voucher yet."""
+	filters = frappe._dict(filters or {})
+	has_lcv = frappe.get_all(
+		"Landed Cost Purchase Receipt",
+		filters={
+			"receipt_document_type": "Purchase Receipt",
+			"docstatus": ["<", 2],
+			"parent": ["!=", filters.get("landed_cost_voucher") or ""],
+		},
+		pluck="receipt_document",
+	)
+	conditions = [
+		["docstatus", "<", 2],
+		["is_return", "=", 0],
+		["company", "=", filters.get("company")],
+	]
+	if has_lcv:
+		conditions.append(["name", "not in", has_lcv])
+	if txt:
+		conditions.append(["name", "like", f"%{txt}%"])
+	return frappe.get_list(
+		"Purchase Receipt",
+		filters=conditions,
+		fields=["name", "supplier", "posting_date"],
+		order_by="posting_date desc, name desc",
+		limit_start=start,
+		limit_page_length=page_len,
+		as_list=True,
+	)
