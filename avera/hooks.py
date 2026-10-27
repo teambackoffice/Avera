@@ -189,13 +189,20 @@ doc_events = {
         ]
     },
     "Purchase Receipt": {
-        "before_validate": "avera.qc.purchase_receipt.set_accepted_rejected_qty",
+        "before_validate": [
+            "avera.qc.purchase_receipt.set_accepted_rejected_qty",
+            "avera.api.purchase_order_reference.set_purchase_order_from_items",
+        ],
         "on_update": "avera.qc.purchase_receipt.create_quality_inspections",
         "before_submit": "avera.qc.purchase_receipt.validate_qc_approved",
         "on_submit": "avera.api.warranty.create_warranty_from_purchase_receipt"
     },
     "Quality Inspection": {
-        "before_validate": "avera.qc.quality_inspection.mark_unmeasured_readings_manual",
+        "before_validate": [
+            "avera.qc.quality_inspection.mark_unmeasured_readings_manual",
+            "avera.api.purchase_order_reference.set_purchase_order_from_reference",
+            "avera.api.sales_order_reference.set_sales_order_from_reference",
+        ],
         "validate": [
             "avera.qc.quality_inspection.sync_status_from_readings",
             "avera.qc.quality_inspection.validate_parameters_verified",
@@ -203,12 +210,18 @@ doc_events = {
         "on_submit": "avera.qc.purchase_receipt.submit_purchase_receipt_on_qc_approval"
     },
     "Delivery Note": {
-        "before_validate": "avera.api.sales_return_warehouse.set_sales_return_warehouse",
+        "before_validate": [
+            "avera.api.sales_return_warehouse.set_sales_return_warehouse",
+            "avera.api.sales_order_reference.set_sales_order_from_items",
+        ],
         "validate": "avera.api.margin.validate_selling_margin",
         "on_submit": "avera.api.warranty.create_warranty_from_delivery_note"
     },
     "Sales Invoice": {
-        "before_validate": "avera.api.sales_return_warehouse.set_sales_return_warehouse",
+        "before_validate": [
+            "avera.api.sales_return_warehouse.set_sales_return_warehouse",
+            "avera.api.sales_order_reference.set_sales_order_from_items",
+        ],
         "validate": "avera.api.margin.validate_selling_margin",
         "before_submit": "avera.api.warranty.validate_warranty_submitted_for_sales_invoice"
     },
@@ -232,6 +245,7 @@ doc_events = {
         "on_trash": "avera.api.margin.delete_margin_pricing_rule"
     },
     "Purchase Invoice": {
+        "before_validate": "avera.api.purchase_order_reference.set_purchase_order_from_items",
         "before_submit": "avera.api.warranty.validate_warranty_submitted_for_purchase_invoice",
         "validate": "avera.overrides.purchase_invoice.fix_serial_no_from_pr"
     },
