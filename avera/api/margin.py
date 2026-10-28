@@ -1,3 +1,5 @@
+import json
+
 import frappe
 from frappe import _
 from frappe.utils import bold, cint, flt
@@ -49,6 +51,46 @@ def delete_margin_pricing_rule(doc, method=None):
     rule_name = doc.get("custom_margin_pricing_rule")
     if rule_name and frappe.db.exists("Pricing Rule", rule_name):
         frappe.delete_doc("Pricing Rule", rule_name, ignore_permissions=True)
+
+
+def keep_manual_rate_above_margin(doc, method=None):
+    """A row priced above its margin price keeps the typed rate.
+
+    ERPNext recalculates the rate from every Pricing Rule attached to the row on save, so the Item's
+    margin rule would force the rate back to exactly Price List Rate + margin. Detach only that rule
+    from rows whose rate is higher; lower rates are still rejected by validate_selling_margin.
+    """
+    from erpnext.accounts.doctype.pricing_rule.utils import get_applied_pricing_rules
+
+    if cint(doc.get("is_return")) or cint(doc.get("ignore_pricing_rule")):
+        return
+
+    item_codes = {row.item_code for row in doc.get("items") if row.item_code and row.get("pricing_rules")}
+    if not item_codes:
+        return
+
+    margin_rules = {
+        d.custom_margin_pricing_rule: d
+        for d in frappe.get_all(
+            "Item",
+            filters={"name": ("in", list(item_codes)), "custom_margin_pricing_rule": ("is", "set")},
+            fields=["name", "custom_margin_percentage", "custom_margin_pricing_rule"],
+        )
+    }
+
+    for row in doc.get("items"):
+        rules = get_applied_pricing_rules(row.get("pricing_rules"))
+        margin_rule = next((r for r in rules if r in margin_rules and margin_rules[r].name == row.item_code), None)
+        if not margin_rule or not flt(row.price_list_rate):
+            continue
+
+        precision = row.precision("rate")
+        margin_rate = flt(
+            flt(row.price_list_rate) * (1 + flt(margin_rules[margin_rule].custom_margin_percentage) / 100), precision
+        )
+        if flt(row.rate, precision) > margin_rate:
+            rules.remove(margin_rule)
+            row.pricing_rules = json.dumps(rules, indent=1) if rules else ""
 
 
 def validate_selling_margin(doc, method=None):
