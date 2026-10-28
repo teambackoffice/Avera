@@ -57,6 +57,8 @@ doctype_js = {
     "Lead": "public/js/lead_whatsapp.js",
     "Leave Allocation": "public/js/leave_allocation.js",
     "Landed Cost Voucher": "public/js/landed_cost_voucher.js",
+    "Issue": "public/js/issue.js",
+    "Warranty Claim": "public/js/warranty_claim.js",
 }
 doctype_list_js = {
     "Purchase Order": "public/js/purchase_order_list.js",
@@ -228,10 +230,14 @@ doc_events = {
             "avera.qc.quality_inspection.sync_status_from_readings",
             "avera.qc.quality_inspection.validate_parameters_verified",
         ],
-        "on_update": "avera.qc.quality_inspection.sync_qi_status_to_reference",
+        "on_update": [
+            "avera.qc.quality_inspection.sync_qi_status_to_reference",
+            "avera.support.warranty_claim.update_claim_from_quality_inspection",
+        ],
         "on_submit": [
             "avera.qc.quality_inspection.sync_qi_status_to_reference",
             "avera.qc.purchase_receipt.submit_purchase_receipt_on_qc_approval",
+            "avera.support.warranty_claim.update_claim_from_quality_inspection",
         ],
         "on_cancel": "avera.qc.quality_inspection.sync_qi_status_to_reference",
     },
@@ -241,7 +247,11 @@ doc_events = {
             "avera.api.sales_order_reference.set_sales_order_from_items",
         ],
         "validate": "avera.api.margin.validate_selling_margin",
-        "on_submit": "avera.api.warranty.create_warranty_from_delivery_note"
+        "on_submit": [
+            "avera.api.warranty.create_warranty_from_delivery_note",
+            "avera.support.warranty_claim.update_claim_from_delivery_note",
+        ],
+        "on_cancel": "avera.support.warranty_claim.update_claim_from_delivery_note",
     },
     "Sales Invoice": {
         "before_validate": [
@@ -275,7 +285,15 @@ doc_events = {
         "before_submit": "avera.api.warranty.validate_warranty_submitted_for_purchase_invoice",
         "validate": "avera.overrides.purchase_invoice.fix_serial_no_from_pr",
         "on_submit": "avera.api.product_cost.update_product_cost_from_doc",
-        "on_cancel": "avera.api.product_cost.update_product_cost_from_doc",
+        "on_cancel": [
+            "avera.api.product_cost.update_product_cost_from_doc",
+            "avera.support.warranty_claim.clear_debit_note_on_cancel",
+        ],
+        "on_trash": "avera.support.warranty_claim.clear_debit_note_on_cancel",
+    },
+    "Warranty Claim": {
+        "before_validate": "avera.support.warranty_claim.set_warranty_details",
+        "on_update": "avera.support.warranty_claim.sync_issue",
     },
     "Issue": {
         "after_insert": "avera.support.issue.send_ticket_acknowledgement",

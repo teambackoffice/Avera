@@ -261,6 +261,10 @@ def validate_warranty_submitted_for_sales_invoice(doc, method=None):
 def validate_warranty_submitted_for_purchase_invoice(doc, method=None):
     """doc_events hook: Purchase Invoice -> before_submit"""
 
+    if doc.get("is_return"):
+        # a Debit Note returns goods, it does not start a new supplier warranty
+        return
+
     pr_names = {
         row.purchase_receipt
         for row in doc.items
