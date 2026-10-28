@@ -169,6 +169,10 @@ override_doctype_class = {
         "avera.overrides.gratuity.Gratuity",
     "Landed Cost Voucher":
         "avera.overrides.landed_cost_voucher.LandedCostVoucher",
+    "Quotation": "avera.overrides.selling_margin.Quotation",
+    "Sales Order": "avera.overrides.selling_margin.SalesOrder",
+    "Delivery Note": "avera.overrides.selling_margin.DeliveryNote",
+    "Sales Invoice": "avera.overrides.selling_margin.SalesInvoice",
 }
 
 # Document Events
@@ -227,7 +231,6 @@ doc_events = {
         "before_validate": [
             "avera.api.sales_return_warehouse.set_sales_return_warehouse",
             "avera.api.sales_order_reference.set_sales_order_from_items",
-            "avera.api.margin.keep_manual_rate_above_margin",
         ],
         "validate": "avera.api.margin.validate_selling_margin",
         "on_submit": "avera.api.warranty.create_warranty_from_delivery_note"
@@ -236,17 +239,14 @@ doc_events = {
         "before_validate": [
             "avera.api.sales_return_warehouse.set_sales_return_warehouse",
             "avera.api.sales_order_reference.set_sales_order_from_items",
-            "avera.api.margin.keep_manual_rate_above_margin",
         ],
         "validate": "avera.api.margin.validate_selling_margin",
         "before_submit": "avera.api.warranty.validate_warranty_submitted_for_sales_invoice"
     },
     "Quotation": {
-        "before_validate": "avera.api.margin.keep_manual_rate_above_margin",
         "validate": "avera.api.margin.validate_selling_margin"
     },
     "Sales Order": {
-        "before_validate": "avera.api.margin.keep_manual_rate_above_margin",
         "validate": "avera.api.margin.validate_selling_margin",
         "on_submit": "avera.marketplace.stock.queue_stock_update",
         "on_cancel": "avera.marketplace.stock.queue_stock_update",

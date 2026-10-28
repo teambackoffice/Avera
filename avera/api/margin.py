@@ -53,12 +53,13 @@ def delete_margin_pricing_rule(doc, method=None):
         frappe.delete_doc("Pricing Rule", rule_name, ignore_permissions=True)
 
 
-def keep_manual_rate_above_margin(doc, method=None):
+def keep_manual_rate_above_margin(doc, typed_rates):
     """A row priced above its margin price keeps the typed rate.
 
-    ERPNext recalculates the rate from every Pricing Rule attached to the row on save, so the Item's
-    margin rule would force the rate back to exactly Price List Rate + margin. Detach only that rule
-    from rows whose rate is higher; lower rates are still rejected by validate_selling_margin.
+    On save ERPNext re-applies every Pricing Rule on the row and resets the rate, so the Item's margin
+    rule would force it back to exactly Price List Rate + margin. For rows whose typed rate (taken
+    before ERPNext ran, see avera.overrides.selling_margin) is higher, detach only that rule and put the
+    typed rate back; lower rates are still rejected by validate_selling_margin.
     """
     from erpnext.accounts.doctype.pricing_rule.utils import get_applied_pricing_rules
 
@@ -81,16 +82,29 @@ def keep_manual_rate_above_margin(doc, method=None):
     for row in doc.get("items"):
         rules = get_applied_pricing_rules(row.get("pricing_rules"))
         margin_rule = next((r for r in rules if r in margin_rules and margin_rules[r].name == row.item_code), None)
-        if not margin_rule or not flt(row.price_list_rate):
+        typed_rate = flt(typed_rates.get(id(row)))
+        if not margin_rule or not flt(row.price_list_rate) or not typed_rate:
             continue
 
         precision = row.precision("rate")
         margin_rate = flt(
             flt(row.price_list_rate) * (1 + flt(margin_rules[margin_rule].custom_margin_percentage) / 100), precision
         )
-        if flt(row.rate, precision) > margin_rate:
-            rules.remove(margin_rule)
-            row.pricing_rules = json.dumps(rules, indent=1) if rules else ""
+        if flt(typed_rate, precision) <= margin_rate:
+            continue
+
+        rules.remove(margin_rule)
+        row.pricing_rules = json.dumps(rules, indent=1) if rules else ""
+        row.update(
+            {
+                "rate": typed_rate,
+                "margin_type": "Amount",
+                "margin_rate_or_amount": flt(typed_rate - flt(row.price_list_rate), row.precision("margin_rate_or_amount")),
+                "rate_with_margin": typed_rate,
+                "discount_percentage": 0,
+                "discount_amount": 0,
+            }
+        )
 
 
 def validate_selling_margin(doc, method=None):
