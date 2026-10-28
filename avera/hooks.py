@@ -179,11 +179,17 @@ override_doctype_class = {
 # ---------------
 # Hook on document methods and events
 doc_events = {
+    "Landed Cost Voucher": {
+        "on_submit": "avera.api.product_cost.update_product_cost_from_doc",
+        "on_cancel": "avera.api.product_cost.update_product_cost_from_doc",
+    },
     "*": {
         "validate": "avera.api.purchase_order.validate_guarded_document_creation"
     },
     "Purchase Order": {
-        "validate": "avera.api.purchase_order.validate_purchase_order_status"
+        "validate": "avera.api.purchase_order.validate_purchase_order_status",
+        "on_submit": "avera.api.product_cost.update_product_cost_from_doc",
+        "on_cancel": "avera.api.product_cost.update_product_cost_from_doc",
     },
     "Leave Application": {
         "validate": "avera.overrides.leave_application.validate_allocated_lwp_balance"
@@ -208,7 +214,9 @@ doc_events = {
         "on_submit": [
             "avera.api.warranty.create_warranty_from_purchase_receipt",
             "avera.overrides.purchase_receipt.submit_draft_landed_cost_vouchers",
-        ]
+            "avera.api.product_cost.update_product_cost_from_doc",
+        ],
+        "on_cancel": "avera.api.product_cost.update_product_cost_from_doc",
     },
     "Quality Inspection": {
         "before_validate": [
@@ -265,7 +273,9 @@ doc_events = {
     "Purchase Invoice": {
         "before_validate": "avera.api.purchase_order_reference.set_purchase_order_from_items",
         "before_submit": "avera.api.warranty.validate_warranty_submitted_for_purchase_invoice",
-        "validate": "avera.overrides.purchase_invoice.fix_serial_no_from_pr"
+        "validate": "avera.overrides.purchase_invoice.fix_serial_no_from_pr",
+        "on_submit": "avera.api.product_cost.update_product_cost_from_doc",
+        "on_cancel": "avera.api.product_cost.update_product_cost_from_doc",
     },
     "Issue": {
         "after_insert": "avera.support.issue.send_ticket_acknowledgement",
