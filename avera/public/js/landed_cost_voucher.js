@@ -47,6 +47,7 @@ function avera_show_draft_receipt_notice(frm) {
             const links = drafts
                 .map((name) => `<a href="/app/purchase-receipt/${encodeURIComponent(name)}">${name}</a>`)
                 .join(", ");
+            frm.dashboard.clear_headline();
             frm.dashboard.set_headline_alert(
                 __("This voucher is submitted automatically when Purchase Receipt {0} is submitted.", [links]),
                 "blue"

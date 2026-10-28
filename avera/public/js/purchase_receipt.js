@@ -46,6 +46,7 @@ function avera_show_lcv_reminder(frm) {
                       `<a href="/app/landed-cost-voucher/${encodeURIComponent(status.draft)}">${status.draft}</a>`,
                   ])
                 : __("Create a Landed Cost Voucher before submitting this Purchase Receipt.");
+            frm.dashboard.clear_headline();
             frm.dashboard.set_headline_alert(draft_message, status.draft ? "blue" : "orange");
             return;
         }
@@ -54,6 +55,7 @@ function avera_show_lcv_reminder(frm) {
                   `<a href="/app/landed-cost-voucher/${encodeURIComponent(status.draft)}">${status.draft}</a>`,
               ])
             : __("No Landed Cost Voucher has been created for this Purchase Receipt.");
+        frm.dashboard.clear_headline();
         frm.dashboard.set_headline_alert(message, "orange");
     });
 }
