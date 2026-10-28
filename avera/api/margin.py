@@ -109,7 +109,8 @@ def keep_manual_rate_above_margin(doc, typed_rates):
 
 def validate_selling_margin(doc, method=None):
     """Selling rate must not be below Price List Rate plus the Item's Margin Percentage."""
-    if cint(doc.get("is_return")):
+    if cint(doc.get("is_return")) or doc.get("custom_warranty_claim"):
+        # returns and free warranty replacements carry no selling price
         return
 
     item_codes = {row.item_code for row in doc.get("items") if row.item_code}

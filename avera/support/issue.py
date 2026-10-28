@@ -37,6 +37,11 @@ def send_ticket_acknowledgement(doc, method=None):
     </p>
     """
 
+    if not frappe.db.exists("Email Account", {"enable_outgoing": 1}):
+        # no outgoing Email Account: the ticket must still be created
+        frappe.log_error(title=f"Support ticket acknowledgement not sent for {doc.name}: no outgoing Email Account")
+        return
+
     frappe.sendmail(
         recipients=[recipient],
         subject=subject,
