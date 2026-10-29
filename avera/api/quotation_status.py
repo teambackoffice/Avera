@@ -1,0 +1,51 @@
+import frappe
+from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+FIELDNAME = "custom_quotation_status"
+STATUSES = ("Submitted", "Approved", "Rejected")
+# Quotation Approval Workflow state -> Quotation Status
+WORKFLOW_STATUS = {"Submit for Approval": "Submitted", "Approved": "Approved", "Rejected": "Rejected"}
+
+
+def setup_quotation_status_field():
+	create_custom_fields(
+		{
+			"Quotation": [
+				{
+					"fieldname": FIELDNAME,
+					"fieldtype": "Select",
+					"options": "\n" + "\n".join(STATUSES),
+					"label": "Quotation Status",
+					"insert_after": "valid_till",
+					# set from the approval workflow state
+					"read_only": 1,
+					"read_only_depends_on": "",
+					"allow_on_submit": 0,
+					"no_copy": 1,
+					"in_list_view": 1,
+					"in_standard_filter": 1,
+				}
+			]
+		},
+		update=True,
+	)
+
+
+def get_status(doc):
+	if status := WORKFLOW_STATUS.get(doc.get("workflow_state")):
+		return status
+	# submitted without the approval workflow
+	return "Submitted" if doc.docstatus == 1 else None
+
+
+def set_status(doc, method=None):
+	doc.set(FIELDNAME, get_status(doc))
+
+
+def clear_on_cancel(doc, method=None):
+	doc.db_set(FIELDNAME, None)
+
+
+def backfill_status():
+	for doc in frappe.get_all("Quotation", filters={"docstatus": ["<", 2]}, fields=["name", "docstatus", "workflow_state"]):
+		frappe.db.set_value("Quotation", doc.name, FIELDNAME, get_status(doc), update_modified=False)
