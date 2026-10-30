@@ -59,6 +59,7 @@ doctype_js = {
     "Landed Cost Voucher": "public/js/landed_cost_voucher.js",
     "Issue": "public/js/issue.js",
     "Warranty Claim": "public/js/warranty_claim.js",
+    "Holiday List": "public/js/holiday_list.js",
 }
 doctype_list_js = {
     "Purchase Order": "public/js/purchase_order_list.js",
