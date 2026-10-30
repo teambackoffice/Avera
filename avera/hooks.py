@@ -60,7 +60,6 @@ doctype_js = {
     "Issue": "public/js/issue.js",
     "Warranty Claim": "public/js/warranty_claim.js",
     "Holiday List": "public/js/holiday_list.js",
-    "Supplier Quotation": "public/js/supplier_quotation.js",
 }
 doctype_list_js = {
     "Purchase Order": "public/js/purchase_order_list.js",
