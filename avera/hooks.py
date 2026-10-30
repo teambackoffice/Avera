@@ -63,6 +63,7 @@ doctype_js = {
 }
 doctype_list_js = {
     "Purchase Order": "public/js/purchase_order_list.js",
+    "Quotation": "public/js/quotation_list.js",
 }
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
@@ -263,7 +264,11 @@ doc_events = {
         "before_submit": "avera.api.warranty.validate_warranty_submitted_for_sales_invoice"
     },
     "Quotation": {
-        "validate": "avera.api.margin.validate_selling_margin"
+        "validate": [
+            "avera.api.margin.validate_selling_margin",
+            "avera.api.quotation_status.set_status",
+        ],
+        "on_cancel": "avera.api.quotation_status.clear_on_cancel",
     },
     "Sales Order": {
         "validate": "avera.api.margin.validate_selling_margin",
