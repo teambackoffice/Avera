@@ -7,12 +7,14 @@
  "engine": "InnoDB",
  "field_order": [
   "custom_purchase_receipt",
+  "custom_purchase_order",
   "supplier",
   "status",
   "column_break_laur",
   "issue_date",
   "customer",
   "custom_delivery_note",
+  "custom_sales_order",
   "item_and_warranty_details_section",
   "item_code",
   "item_name",
@@ -204,13 +206,25 @@
    "fieldtype": "Link",
    "label": "Custom Delivery Note",
    "options": "Delivery Note"
+  },
+  {
+   "fieldname": "custom_purchase_order",
+   "fieldtype": "Link",
+   "label": "Purchase Order",
+   "options": "Purchase Order"
+  },
+  {
+   "fieldname": "custom_sales_order",
+   "fieldtype": "Link",
+   "label": "Sales Order",
+   "options": "Sales Order"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-09-24 15:31:33.481631",
+ "modified": "2026-10-30 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Avera",
  "name": "Warranty",

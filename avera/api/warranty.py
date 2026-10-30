@@ -54,8 +54,10 @@ def _create_warranty(source_doctype, source, item, period_days, serial_no=None):
         warranty.customer = source.customer
         warranty.customer_name = source.customer_name
         warranty.custom_delivery_note = source.name
+        warranty.custom_sales_order = item.get("against_sales_order")
     else:
         warranty.custom_purchase_receipt = source.name
+        warranty.custom_purchase_order = item.get("purchase_order")
         warranty.custom_supplier = source.supplier
 
     warranty.description = (
