@@ -4,7 +4,13 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 FIELDNAME = "custom_quotation_status"
 STATUSES = ("Submitted", "Approved", "Rejected")
 # Quotation Approval Workflow state -> Quotation Status
-WORKFLOW_STATUS = {"Submit for Approval": "Submitted", "Approved": "Approved", "Rejected": "Rejected"}
+# (the pending state is "Request for Approval" on UAT and "Submit for Approval" on older setups)
+WORKFLOW_STATUS = {
+	"Request for Approval": "Submitted",
+	"Submit for Approval": "Submitted",
+	"Approved": "Approved",
+	"Rejected": "Rejected",
+}
 
 
 def setup_quotation_status_field():
