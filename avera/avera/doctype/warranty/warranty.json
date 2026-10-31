@@ -8,6 +8,7 @@
  "field_order": [
   "custom_purchase_receipt",
   "custom_purchase_order",
+  "custom_purchase_invoice",
   "supplier",
   "status",
   "column_break_laur",
@@ -15,6 +16,7 @@
   "customer",
   "custom_delivery_note",
   "custom_sales_order",
+  "custom_sales_invoice",
   "item_and_warranty_details_section",
   "item_code",
   "item_name",
@@ -218,13 +220,25 @@
    "fieldtype": "Link",
    "label": "Sales Order",
    "options": "Sales Order"
+  },
+  {
+   "fieldname": "custom_purchase_invoice",
+   "fieldtype": "Link",
+   "label": "Purchase Invoice",
+   "options": "Purchase Invoice"
+  },
+  {
+   "fieldname": "custom_sales_invoice",
+   "fieldtype": "Link",
+   "label": "Sales Invoice",
+   "options": "Sales Invoice"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-10-30 12:00:00.000000",
+ "modified": "2026-10-31 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Avera",
  "name": "Warranty",
