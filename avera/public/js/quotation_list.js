@@ -13,5 +13,45 @@
 		}
 		return standard_indicator && standard_indicator(doc);
 	};
+	// Customer Response (Accepted / Rejected), set from the Actions menu of the list and report view
+	const standard_onload = settings.onload;
+	settings.onload = function (listview) {
+		standard_onload && standard_onload(listview);
+		["Accepted", "Rejected"].forEach((response) => {
+			listview.page.add_actions_menu_item(__("Mark Customer {0}", [__(response)]), () =>
+				set_customer_response(listview, response)
+			);
+		});
+	};
+
+	function set_customer_response(listview, response) {
+		const names = listview.get_checked_items(true);
+		if (!names.length) {
+			frappe.msgprint(__("Please select at least one Quotation."));
+			return;
+		}
+		frappe.confirm(
+			__("Mark Customer Response as {0} for {1} Quotation(s)?", [__(response), names.length]),
+			() =>
+				frappe
+					.xcall("avera.api.quotation_status.set_customer_response", { names, response })
+					.then(({ updated, skipped }) => {
+						if (updated.length) {
+							frappe.show_alert({
+								message: __("{0} Quotation(s) marked {1}", [updated.length, __(response)]),
+								indicator: "green",
+							});
+						}
+						if (skipped.length) {
+							frappe.msgprint(
+								__("Only submitted Quotations can be marked. Skipped: {0}", [skipped.join(", ")])
+							);
+						}
+						listview.clear_checked_items();
+						listview.refresh();
+					})
+		);
+	}
+
 	frappe.listview_settings["Quotation"] = settings;
 })();
