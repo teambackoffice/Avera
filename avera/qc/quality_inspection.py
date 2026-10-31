@@ -59,7 +59,8 @@ def setup_qi_status_fields():
         "fieldname": QI_STATUS_FIELD,
         "fieldtype": "Data",
         "label": "QI Status",
-        "fetch_from": "quality_inspection.status",
+        # set by sync_qi_status_to_reference; a fetch would overwrite "Draft" on every save
+        "fetch_from": "",
         "read_only": 1,
         "allow_on_submit": 1,
         "no_copy": 1,
@@ -70,6 +71,15 @@ def setup_qi_status_fields():
     create_custom_fields({f"{dt} Item": [field] for dt in QI_STATUS_DOCTYPES}, update=True)
 
 
+def get_qi_display_status(docstatus, status):
+    """Draft while the inspection is not submitted, its result once submitted, blank once cancelled."""
+    if docstatus == 0:
+        return "Draft"
+    if docstatus == 1:
+        return status or ""
+    return ""
+
+
 def sync_qi_status_to_reference(doc, method=None):
     """Show the inspection status on the Purchase Receipt / Delivery Note item row it inspects."""
     if doc.reference_type not in QI_STATUS_DOCTYPES or not doc.reference_name:
@@ -78,7 +88,7 @@ def sync_qi_status_to_reference(doc, method=None):
         # column is added by the avera.patches.add_qi_status_to_items patch (bench migrate)
         return
 
-    status = "" if doc.docstatus == 2 else (doc.status or "")
+    status = "" if method == "on_trash" else get_qi_display_status(doc.docstatus, doc.status)
     item_doctype = f"{doc.reference_type} Item"
     filters = {"parent": doc.reference_name, "parenttype": doc.reference_type}
     if doc.child_row_reference:
@@ -100,5 +110,5 @@ def backfill_qi_status():
             ) or (None, None)
             frappe.db.set_value(
                 f"{doctype} Item", row.name, QI_STATUS_FIELD,
-                "" if docstatus == 2 else (status or ""), update_modified=False,
+                get_qi_display_status(docstatus, status), update_modified=False,
             )
