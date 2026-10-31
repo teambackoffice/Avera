@@ -60,6 +60,8 @@ doctype_js = {
     "Issue": "public/js/issue.js",
     "Warranty Claim": "public/js/warranty_claim.js",
     "Holiday List": "public/js/holiday_list.js",
+    "Request for Quotation": "public/js/request_for_quotation.js",
+    "Supplier Quotation": "public/js/supplier_quotation.js",
 }
 doctype_list_js = {
     "Purchase Order": "public/js/purchase_order_list.js",
@@ -262,6 +264,9 @@ doc_events = {
         ],
         "validate": "avera.api.margin.validate_selling_margin",
         "before_submit": "avera.api.warranty.validate_warranty_submitted_for_sales_invoice"
+    },
+    "Supplier Quotation": {
+        "validate": "avera.api.supplier_quotation.validate_one_quotation_per_supplier"
     },
     "Quotation": {
         "validate": [
