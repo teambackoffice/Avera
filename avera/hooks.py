@@ -244,6 +244,7 @@ doc_events = {
             "avera.support.warranty_claim.update_claim_from_quality_inspection",
         ],
         "on_cancel": "avera.qc.quality_inspection.sync_qi_status_to_reference",
+        "on_trash": "avera.qc.quality_inspection.sync_qi_status_to_reference",
     },
     "Delivery Note": {
         "before_validate": [

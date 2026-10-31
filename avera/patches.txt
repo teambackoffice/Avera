@@ -11,3 +11,4 @@ avera.patches.add_qi_status_to_items
 avera.patches.add_item_product_cost
 avera.patches.add_warranty_claim_flow
 avera.patches.add_quotation_status
+avera.patches.show_draft_qi_status
