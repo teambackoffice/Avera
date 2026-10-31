@@ -297,3 +297,48 @@ def validate_warranty_submitted_for_purchase_invoice(doc, method=None):
                 ", ".join(links)
             )
         )
+
+
+# Invoice -> (receipt link on its item rows, Warranty field holding that receipt, Warranty field for the invoice)
+INVOICE_WARRANTY_LINKS = {
+    "Sales Invoice": ("delivery_note", "custom_delivery_note", "custom_sales_invoice"),
+    "Purchase Invoice": ("purchase_receipt", "custom_purchase_receipt", "custom_purchase_invoice"),
+}
+
+
+def link_warranty_to_invoice(doc, method=None):
+    """doc_events hook: Sales / Purchase Invoice -> on_submit, on_cancel
+
+    Sets the invoice on the Warranty records created from the Delivery Note /
+    Purchase Receipt it bills, and clears it again when the invoice is cancelled.
+    """
+    if doc.get("is_return"):
+        return
+
+    receipt_field, warranty_receipt_field, warranty_invoice_field = INVOICE_WARRANTY_LINKS[doc.doctype]
+
+    if method == "on_cancel":
+        frappe.db.set_value(
+            "Warranty", {warranty_invoice_field: doc.name}, warranty_invoice_field, None,
+            update_modified=False,
+        )
+        return
+
+    for item in doc.items:
+        if not item.get(receipt_field):
+            continue
+
+        filters = {
+            warranty_receipt_field: item.get(receipt_field),
+            "item_code": item.item_code,
+            "docstatus": ["<", 2],
+            warranty_invoice_field: ["is", "not set"],
+        }
+        serials = [s.strip() for s in (item.get("serial_no") or "").split("\n") if s.strip()]
+        if serials:
+            filters["serial_no"] = ["in", serials]
+
+        for warranty in frappe.get_all("Warranty", filters=filters, pluck="name"):
+            frappe.db.set_value(
+                "Warranty", warranty, warranty_invoice_field, doc.name, update_modified=False
+            )
