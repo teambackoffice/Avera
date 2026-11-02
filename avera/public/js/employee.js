@@ -1,4 +1,11 @@
 frappe.ui.form.on("Employee", {
+    setup(frm) {
+        // only assignable, submitted ones (avera.api.employee_setup)
+        frm.set_query("custom_salary_structure", () => ({
+            filters: { docstatus: 1, is_active: "Yes", company: frm.doc.company },
+        }));
+    },
+
     refresh(frm) {
         if (!frm.is_new() && frm.doc.status === "Active") {
             frm.add_custom_button("Create Leave Policy Assignment", () => {

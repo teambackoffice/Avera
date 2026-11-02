@@ -20,3 +20,6 @@ avera.patches.add_customer_details_fields
 avera.patches.add_prospect_lead_field
 avera.patches.add_crm_quotation_statuses
 avera.patches.quotation_indicator_shows_customer_response
+avera.patches.add_employee_salary_leave_fields
+avera.patches.setup_anniversary_leave_policies
+avera.patches.add_leave_type_applicable_after_months
