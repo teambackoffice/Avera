@@ -260,25 +260,43 @@ doc_events = {
             "avera.api.sales_return_warehouse.set_sales_return_warehouse",
             "avera.api.sales_order_reference.set_sales_order_from_items",
         ],
-        "validate": "avera.api.margin.validate_selling_margin",
+        "validate": [
+            "avera.api.margin.validate_selling_margin",
+            "avera.api.sales_return_request.validate_delivery_note_return",
+        ],
         "on_submit": [
             "avera.api.warranty.create_warranty_from_delivery_note",
             "avera.support.warranty_claim.update_claim_from_delivery_note",
+            "avera.api.sales_return_request.update_request_links",
         ],
-        "on_cancel": "avera.support.warranty_claim.update_claim_from_delivery_note",
+        "before_cancel": "avera.api.sales_return_request.allow_cancel_of_return",
+        "on_cancel": [
+            "avera.support.warranty_claim.update_claim_from_delivery_note",
+            "avera.api.sales_return_request.update_request_links",
+        ],
     },
     "Sales Invoice": {
         "before_validate": [
             "avera.api.sales_return_warehouse.set_sales_return_warehouse",
             "avera.api.sales_order_reference.set_sales_order_from_items",
         ],
-        "validate": "avera.api.margin.validate_selling_margin",
+        "validate": [
+            "avera.api.margin.validate_selling_margin",
+            "avera.api.sales_return_request.validate_credit_note",
+        ],
         "before_submit": [
             "avera.api.warranty.validate_warranty_submitted_for_sales_invoice",
             "avera.api.margin.validate_margin_discount_approved",
         ],
-        "on_submit": "avera.api.warranty.link_warranty_to_invoice",
-        "on_cancel": "avera.api.warranty.link_warranty_to_invoice",
+        "on_submit": [
+            "avera.api.warranty.link_warranty_to_invoice",
+            "avera.api.sales_return_request.update_request_links",
+        ],
+        "before_cancel": "avera.api.sales_return_request.allow_cancel_of_return",
+        "on_cancel": [
+            "avera.api.warranty.link_warranty_to_invoice",
+            "avera.api.sales_return_request.update_request_links",
+        ],
     },
     "Supplier Quotation": {
         "validate": "avera.api.supplier_quotation.validate_one_quotation_per_supplier"
