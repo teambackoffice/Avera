@@ -14,3 +14,5 @@ avera.patches.add_quotation_status
 avera.patches.show_draft_qi_status
 avera.patches.link_warranty_invoices
 avera.patches.add_quotation_customer_response
+avera.patches.margin_on_item_price
+avera.patches.sales_invoice_margin_approval

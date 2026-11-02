@@ -45,6 +45,7 @@ app_include_js = "/assets/avera/js/whatsapp_alert.js"
 # include js in doctype views
 
 doctype_js = {
+    "Item": "public/js/item.js",
     "Employee": "public/js/employee.js",
     "Purchase Order": "public/js/purchase_order.js",
     "Purchase Invoice": "public/js/purchase_invoice.js",
@@ -264,7 +265,10 @@ doc_events = {
             "avera.api.sales_order_reference.set_sales_order_from_items",
         ],
         "validate": "avera.api.margin.validate_selling_margin",
-        "before_submit": "avera.api.warranty.validate_warranty_submitted_for_sales_invoice",
+        "before_submit": [
+            "avera.api.warranty.validate_warranty_submitted_for_sales_invoice",
+            "avera.api.margin.validate_margin_discount_approved",
+        ],
         "on_submit": "avera.api.warranty.link_warranty_to_invoice",
         "on_cancel": "avera.api.warranty.link_warranty_to_invoice",
     },
@@ -288,11 +292,16 @@ doc_events = {
         "on_submit": "avera.marketplace.stock.queue_stock_update"
     },
     "Item": {
+        "validate": "avera.api.margin.validate_margin_item_price",
         "on_update": [
             "avera.api.margin.sync_margin_pricing_rule",
             "avera.marketplace.stock.queue_stock_update"
         ],
         "on_trash": "avera.api.margin.delete_margin_pricing_rule"
+    },
+    "Item Price": {
+        "on_update": "avera.api.margin.sync_margin_from_item_price",
+        "after_delete": "avera.api.margin.sync_margin_from_item_price",
     },
     "Purchase Invoice": {
         "before_validate": "avera.api.purchase_order_reference.set_purchase_order_from_items",

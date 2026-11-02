@@ -500,7 +500,7 @@
    "creation": "2026-10-03 12:00:00.000000",
    "default": null,
    "depends_on": "eval:doc.is_sales_item",
-   "description": "Selling margin applied on the Price List Rate through a Pricing Rule; sales rates below it are not allowed.",
+   "description": "Needs an Item Price in the default buying price list. A Pricing Rule sets the selling rate to the buying price + this % of it (margin amount); sales rates below that are not allowed.",
    "docstatus": 0,
    "dt": "Item",
    "fetch_from": null,
