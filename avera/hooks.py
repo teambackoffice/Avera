@@ -45,6 +45,7 @@ app_include_js = "/assets/avera/js/whatsapp_alert.js"
 # include js in doctype views
 
 doctype_js = {
+    "Quotation": "public/js/quotation.js",
     "Customer": "public/js/customer.js",
     "Prospect": "public/js/prospect.js",
     "Item": "public/js/item.js",
@@ -69,6 +70,8 @@ doctype_js = {
 doctype_list_js = {
     "Purchase Order": "public/js/purchase_order_list.js",
     "Quotation": "public/js/quotation_list.js",
+    "Lead": "public/js/lead_list.js",
+    "Opportunity": "public/js/opportunity_list.js",
 }
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
@@ -282,7 +285,11 @@ doc_events = {
             "avera.api.margin.validate_selling_margin",
             "avera.api.quotation_status.set_status",
         ],
-        "on_cancel": "avera.api.quotation_status.clear_on_cancel",
+        "on_submit": "avera.api.crm_status.update_crm_from_quotation",
+        "on_cancel": [
+            "avera.api.quotation_status.clear_on_cancel",
+            "avera.api.crm_status.update_crm_from_quotation",
+        ],
     },
     "Sales Order": {
         "validate": "avera.api.margin.validate_selling_margin",
@@ -332,11 +339,19 @@ doc_events = {
         "after_insert": "avera.api.email_hook.tag_email_lead"
     },
     "Lead": {
-        "before_insert": "avera.api.email_hook.link_email_to_existing_lead"
+        "before_insert": "avera.api.email_hook.link_email_to_existing_lead",
+        "validate": "avera.api.crm_status.apply_lead_status",
+    },
+    "Opportunity": {
+        "validate": "avera.api.crm_status.apply_opportunity_status",
+        "on_update": "avera.api.crm_status.update_lead_from_opportunity",
     },
     "Customer": {
         "validate": "avera.api.customer_details.validate_new_customer_details",
-        "after_insert": "avera.api.customer_details.create_contact_and_addresses",
+        "after_insert": [
+            "avera.api.customer_details.create_contact_and_addresses",
+            "avera.api.lead_opportunity.mark_lead_and_opportunity_converted",
+        ],
     },
     "Prospect": {
         "after_insert": "avera.api.lead_opportunity.create_opportunity_from_prospect"

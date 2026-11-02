@@ -123,3 +123,37 @@ def create_opportunity_from_prospect(doc, method=None):
         title=_("Opportunity Created"),
         indicator="green",
     )
+
+
+def mark_lead_and_opportunity_converted(doc, method=None):
+    """doc_events hook: Customer -> after_insert
+
+    A Customer made from a Lead or an Opportunity (Create -> Customer) converts both: the Lead and
+    its open Opportunities, or the Opportunity and the Lead it came from.
+    """
+    lead, opportunity = doc.get("lead_name"), doc.get("opportunity_name")
+    if not (lead or opportunity):
+        return
+
+    if opportunity and not lead:
+        opportunity_from, party = frappe.db.get_value("Opportunity", opportunity, ["opportunity_from", "party_name"])
+        if opportunity_from == "Lead":
+            lead = party
+
+    opportunities = {opportunity} if opportunity else set()
+    if lead:
+        opportunities.update(
+            frappe.get_all(
+                "Opportunity",
+                filters={
+                    "opportunity_from": "Lead",
+                    "party_name": lead,
+                    "status": ["not in", ["Lost", "Closed", "Converted"]],
+                },
+                pluck="name",
+            )
+        )
+        frappe.db.set_value("Lead", lead, "status", "Converted")
+
+    for name in opportunities:
+        frappe.db.set_value("Opportunity", name, "status", "Converted")
