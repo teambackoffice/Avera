@@ -85,10 +85,38 @@ def setup_customer_response_field():
 	)
 
 
+REJECTION_REASON_FIELD = "custom_rejection_reason"
+
+
+def setup_rejection_reason_field():
+	create_custom_fields(
+		{
+			"Quotation": [
+				{
+					"fieldname": REJECTION_REASON_FIELD,
+					"fieldtype": "Small Text",
+					"label": "Rejection Reason",
+					"insert_after": RESPONSE_FIELD,
+					"read_only": 1,
+					"allow_on_submit": 1,
+					"no_copy": 1,
+					"depends_on": f"eval:doc.{RESPONSE_FIELD}=='Rejected'",
+				}
+			]
+		},
+		update=True,
+	)
+
+
 @frappe.whitelist()
-def set_customer_response(names, response):
+def set_customer_response(names, response, reason=None):
+	from avera.api.crm_status import update_crm_from_quotation
+
 	if response not in RESPONSES:
 		frappe.throw(_("Customer Response must be Accepted or Rejected."))
+	reason = (reason or "").strip()
+	if response == "Rejected" and not reason:
+		frappe.throw(_("Please enter the reason the customer rejected the Quotation."), title=_("Rejection Reason Required"))
 
 	names = frappe.parse_json(names) if isinstance(names, str) else names
 	updated, skipped = [], []
@@ -99,7 +127,34 @@ def set_customer_response(names, response):
 			# only a quotation sent to the customer can have their response
 			skipped.append(name)
 			continue
-		doc.db_set(RESPONSE_FIELD, response)
+		doc.db_set({RESPONSE_FIELD: response, REJECTION_REASON_FIELD: reason if response == "Rejected" else None})
+		update_crm_from_quotation(doc)
 		updated.append(name)
 
 	return {"updated": updated, "skipped": skipped}
+
+
+@frappe.whitelist()
+def make_customer(source_name, target_doc=None):
+	"""Create -> Customer on an accepted Quotation to a Lead or Prospect, linked to its Lead, Opportunity and Prospect."""
+	quotation = frappe.get_doc("Quotation", source_name)
+	quotation.check_permission("read")
+	if quotation.get(RESPONSE_FIELD) != "Accepted":
+		frappe.throw(_("The customer has not accepted this Quotation."))
+
+	if quotation.quotation_to == "Lead":
+		from erpnext.crm.doctype.lead.lead import make_customer as make_customer_from_lead
+
+		customer = make_customer_from_lead(quotation.party_name, target_doc)
+	elif quotation.quotation_to == "Prospect":
+		from erpnext.crm.doctype.prospect.prospect import make_customer as make_customer_from_prospect
+
+		customer = make_customer_from_prospect(quotation.party_name, target_doc)
+	else:
+		frappe.throw(_("This Quotation is already for a Customer."))
+
+	customer.opportunity_name = quotation.get("opportunity")
+	customer.prospect_name = customer.get("prospect_name") or quotation.get("custom_prospect") or (
+		quotation.party_name if quotation.quotation_to == "Prospect" else None
+	)
+	return customer
