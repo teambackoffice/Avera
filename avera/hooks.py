@@ -204,7 +204,10 @@ doc_events = {
         "on_cancel": "avera.api.product_cost.update_product_cost_from_doc",
     },
     "Leave Application": {
-        "validate": "avera.overrides.leave_application.validate_allocated_lwp_balance"
+        "validate": [
+            "avera.overrides.leave_application.validate_allocated_lwp_balance",
+            "avera.overrides.leave_application.validate_applicable_after_months",
+        ]
     },
     "Salary Slip": {
         "validate": [
@@ -346,6 +349,10 @@ doc_events = {
         "validate": "avera.api.crm_status.apply_opportunity_status",
         "on_update": "avera.api.crm_status.update_lead_from_opportunity",
     },
+    "Employee": {
+        "validate": "avera.api.employee_setup.validate_salary_and_leave",
+        "after_insert": "avera.api.employee_setup.create_salary_and_leave_assignments",
+    },
     "Customer": {
         "validate": "avera.api.customer_details.validate_new_customer_details",
         "after_insert": [
@@ -387,6 +394,9 @@ scheduler_events = {
 # 	],
     "daily": [
         "avera.leave_policy_scheduler.create_joining_date_anniversary_assignments"
+    ],
+    "daily_long": [
+        "avera.leave_policy_scheduler.catch_up_missed_earned_leaves"
     ],
 # 	"hourly": [
 # 		"avera.tasks.hourly"

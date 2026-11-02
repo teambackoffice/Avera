@@ -1,5 +1,6 @@
 import frappe
-from frappe.utils import flt
+from frappe import _
+from frappe.utils import add_months, cint, flt, formatdate, getdate
 
 from hrms.hr.doctype.leave_application.leave_application import get_leave_balance_on
 
@@ -39,3 +40,36 @@ def validate_allocated_lwp_balance(doc, method=None):
 
     if leave_balance_for_consumption < doc.total_leave_days or not leave_balance_for_consumption:
         doc.show_insufficient_balance_message(leave_balance_for_consumption)
+
+
+APPLICABLE_AFTER_MONTHS_FIELD = "custom_applicable_after_months"
+
+
+def validate_applicable_after_months(doc, method=None):
+    """doc_events hook: Leave Application -> validate
+
+    A leave type with "Applicable After (Months)" (Paid Leave: 6) can only be taken once the employee
+    has completed that many months of service from the Date of Joining.
+    """
+    if not doc.leave_type or not doc.from_date:
+        return
+    months = cint(frappe.db.get_value("Leave Type", doc.leave_type, APPLICABLE_AFTER_MONTHS_FIELD))
+    if months <= 0:
+        return
+
+    date_of_joining = frappe.db.get_value("Employee", doc.employee, "date_of_joining")
+    if not date_of_joining:
+        return
+
+    eligible_from = getdate(add_months(date_of_joining, months))
+    if getdate(doc.from_date) < eligible_from:
+        frappe.throw(
+            _("{0} can be used only after {1} months of service from the Date of Joining ({2}). {3} is eligible from {4}.").format(
+                frappe.bold(doc.leave_type),
+                months,
+                formatdate(date_of_joining),
+                frappe.bold(doc.employee_name or doc.employee),
+                frappe.bold(formatdate(eligible_from)),
+            ),
+            title=_("Not Eligible for {0} Yet").format(doc.leave_type),
+        )

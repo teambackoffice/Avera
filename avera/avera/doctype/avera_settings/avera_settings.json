@@ -13,7 +13,13 @@
   "create_rule_section",
   "guarded_doctypes",
   "guarded_doctypes_initialized",
-  "allow_privileged_users_to_bypass_create_rule"
+  "allow_privileged_users_to_bypass_create_rule",
+  "leave_policy_section",
+  "enable_leave_policy_auto_assign",
+  "paid_leave_policy",
+  "column_break_leave_policy",
+  "sick_leave_policy",
+  "unpaid_leave_policy"
  ],
  "fields": [
   {
@@ -68,16 +74,55 @@
    "fieldname": "allow_privileged_users_to_bypass_create_rule",
    "fieldtype": "Check",
    "label": "Allow Privileged Users to Bypass Create Rule"
+  },
+  {
+   "fieldname": "leave_policy_section",
+   "fieldtype": "Section Break",
+   "label": "Leave Policy"
+  },
+  {
+   "fieldname": "enable_leave_policy_auto_assign",
+   "fieldtype": "Check",
+   "label": "Auto Assign Leave Policies by Joining Date",
+   "default": "0",
+   "description": "Assign the leave policies below to every active employee for each year of service, starting on the Date of Joining anniversary (new employees on creation, others by the daily job). Paid Leave is assigned once its Applicable After (Months) is completed."
+  },
+  {
+   "fieldname": "paid_leave_policy",
+   "fieldtype": "Link",
+   "label": "Paid Leave Policy",
+   "options": "Leave Policy",
+   "depends_on": "enable_leave_policy_auto_assign",
+   "description": "Leave empty to use the submitted policy that contains Paid Leave"
+  },
+  {
+   "fieldname": "column_break_leave_policy",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "sick_leave_policy",
+   "fieldtype": "Link",
+   "label": "Sick Leave Policy",
+   "options": "Leave Policy",
+   "depends_on": "enable_leave_policy_auto_assign"
+  },
+  {
+   "fieldname": "unpaid_leave_policy",
+   "fieldtype": "Link",
+   "label": "Unpaid Leave Policy",
+   "options": "Leave Policy",
+   "depends_on": "enable_leave_policy_auto_assign"
   }
  ],
  "permissions": [
   {
    "role": "System Manager",
-    "create": 1,
+   "create": 1,
    "read": 1,
    "write": 1
   }
  ],
  "sort_field": "modified",
- "sort_order": "DESC"
+ "sort_order": "DESC",
+ "modified": "2026-11-02 18:00:00.000000"
 }
