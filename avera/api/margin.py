@@ -2,22 +2,82 @@ import json
 
 import frappe
 from frappe import _
-from frappe.utils import bold, cint, flt
+from frappe.utils import bold, cint, flt, getdate, nowdate
+
+
+BELOW_MARGIN_FIELD = "custom_below_margin"
+MARGIN_APPROVED_FIELD = "custom_margin_discount_approved"
+
+
+def get_margin_price_list():
+    return frappe.db.get_single_value("Buying Settings", "buying_price_list")
+
+
+def get_margin_item_price(item_code):
+    """The Item's general buying price in the default buying price list (stock UOM), valid today."""
+    price_list = get_margin_price_list()
+    if not price_list:
+        return 0.0
+
+    stock_uom = frappe.db.get_value("Item", item_code, "stock_uom")
+    today = getdate(nowdate())
+    prices = frappe.get_all(
+        "Item Price",
+        filters={"item_code": item_code, "price_list": price_list, "buying": 1},
+        fields=["price_list_rate", "uom", "supplier", "valid_from", "valid_upto"],
+        order_by="valid_from desc, modified desc",
+    )
+    for price in prices:
+        if price.supplier or (price.uom and price.uom != stock_uom):
+            continue
+        if (price.valid_from and getdate(price.valid_from) > today) or (
+            price.valid_upto and getdate(price.valid_upto) < today
+        ):
+            continue
+        return flt(price.price_list_rate)
+    return 0.0
+
+
+def get_minimum_rate(item_price, margin, conversion_factor=1, conversion_rate=1):
+    """Minimum selling rate: buying Item Price (per stock UOM) + Margin Percentage of it,
+    per row UOM and in the transaction currency."""
+    return flt(item_price) * flt(conversion_factor or 1) * (1 + flt(margin) / 100) / flt(conversion_rate or 1)
+
+
+def validate_margin_item_price(doc, method=None):
+    """doc_events hook: Item -> validate
+
+    Margin Percentage needs an Item Price in the default buying price list to work from.
+    """
+    if not flt(doc.get("custom_margin_percentage")):
+        return
+    if doc.is_new() or not get_margin_item_price(doc.name):
+        frappe.throw(
+            _("Create an Item Price for {0} in Price List {1} before setting the Margin Percentage.").format(
+                bold(doc.name), bold(get_margin_price_list() or _("(not set in Selling Settings)"))
+            ),
+            title=_("Item Price Required"),
+        )
 
 
 def sync_margin_pricing_rule(doc, method=None):
-    """Keep one selling Pricing Rule per Item in step with its Margin Percentage."""
+    """Keep one selling Pricing Rule per Item in step with its Margin Percentage and buying Item Price.
+
+    The rule sets the row's base rate to the buying price and adds a margin Amount of
+    buying price x Margin Percentage, so the selling rate defaults to buying price + margin.
+    """
     margin = flt(doc.get("custom_margin_percentage"))
+    item_price = get_margin_item_price(doc.name) if margin else 0.0
     rule_name = doc.get("custom_margin_pricing_rule")
     if rule_name and not frappe.db.exists("Pricing Rule", rule_name):
         rule_name = None
 
-    if not rule_name and not margin:
+    if not rule_name and not (margin and item_price):
         return
 
     rule = frappe.get_doc("Pricing Rule", rule_name) if rule_name else frappe.new_doc("Pricing Rule")
-    if not margin:
-        # margin removed: stop applying the rule but keep it for reference
+    if not (margin and item_price):
+        # margin or Item Price removed: stop applying the rule but keep it for reference
         if not rule.disable:
             rule.disable = 1
             rule.save(ignore_permissions=True)
@@ -34,9 +94,17 @@ def sync_margin_pricing_rule(doc, method=None):
             "buying": 0,
             "company": company,
             "currency": frappe.get_cached_value("Company", company, "default_currency"),
-            "rate_or_discount": "Discount Percentage",
-            "margin_type": "Percentage",
-            "margin_rate_or_amount": margin,
+            "for_price_list": None,
+            "rate_or_discount": "Rate",
+            "rate": item_price,
+            "discount_percentage": 0,
+            "margin_type": "Amount",
+            "margin_rate_or_amount": flt(item_price * margin / 100, 2),
+            # the margin applies to every sale, whatever the quantity or amount
+            "min_qty": 0,
+            "max_qty": 0,
+            "min_amt": 0,
+            "max_amt": 0,
         }
     )
     rule.set("items", [{"item_code": doc.name}])
@@ -59,7 +127,8 @@ def keep_manual_rate_above_margin(doc, typed_rates):
     On save ERPNext re-applies every Pricing Rule on the row and resets the rate, so the Item's margin
     rule would force it back to exactly Price List Rate + margin. For rows whose typed rate (taken
     before ERPNext ran, see avera.overrides.selling_margin) is higher, detach only that rule and put the
-    typed rate back; lower rates are still rejected by validate_selling_margin.
+    typed rate back. On a Sales Invoice a lower (discounted) rate is kept too; it then needs the
+    Accounts Manager's approval (see validate_selling_margin). Elsewhere lower rates are rejected.
     """
     from erpnext.accounts.doctype.pricing_rule.utils import get_applied_pricing_rules
 
@@ -79,6 +148,7 @@ def keep_manual_rate_above_margin(doc, typed_rates):
         )
     }
 
+    keep_lower = doc.doctype == "Sales Invoice"
     for row in doc.get("items"):
         rules = get_applied_pricing_rules(row.get("pricing_rules"))
         margin_rule = next((r for r in rules if r in margin_rules and margin_rules[r].name == row.item_code), None)
@@ -87,28 +157,50 @@ def keep_manual_rate_above_margin(doc, typed_rates):
             continue
 
         precision = row.precision("rate")
+        item = margin_rules[margin_rule]
         margin_rate = flt(
-            flt(row.price_list_rate) * (1 + flt(margin_rules[margin_rule].custom_margin_percentage) / 100), precision
+            get_minimum_rate(
+                get_margin_item_price(item.name), item.custom_margin_percentage, row.conversion_factor, doc.conversion_rate
+            ),
+            precision,
         )
-        if flt(typed_rate, precision) <= margin_rate:
+        typed_rate = flt(typed_rate, precision)
+        if typed_rate == margin_rate or (typed_rate < margin_rate and not keep_lower):
+            continue
+        if typed_rate == flt(row.price_list_rate, precision) and not flt(row.discount_percentage):
+            # a row added without a rate (API, mapping) holds the plain price list rate until the margin applies
             continue
 
         rules.remove(margin_rule)
         row.pricing_rules = json.dumps(rules, indent=1) if rules else ""
+        price_list_rate = flt(row.price_list_rate)
+        above_price_list = typed_rate >= price_list_rate
         row.update(
             {
                 "rate": typed_rate,
-                "margin_type": "Amount",
-                "margin_rate_or_amount": flt(typed_rate - flt(row.price_list_rate), row.precision("margin_rate_or_amount")),
-                "rate_with_margin": typed_rate,
-                "discount_percentage": 0,
-                "discount_amount": 0,
+                "margin_type": "Amount" if above_price_list else "",
+                "margin_rate_or_amount": flt(typed_rate - price_list_rate, row.precision("margin_rate_or_amount"))
+                if above_price_list
+                else 0,
+                "rate_with_margin": typed_rate if above_price_list else 0,
+                "discount_amount": 0 if above_price_list else flt(price_list_rate - typed_rate, precision),
+                "discount_percentage": 0
+                if above_price_list
+                else flt((price_list_rate - typed_rate) / price_list_rate * 100, row.precision("discount_percentage")),
             }
         )
 
 
 def validate_selling_margin(doc, method=None):
-    """Selling rate must not be below Price List Rate plus the Item's Margin Percentage."""
+    """Selling rate must not be below the buying Item Price plus the Item's Margin Percentage.
+
+    A Sales Invoice may go below it (a discount for the customer): it is flagged Below Margin Price and
+    then needs the Accounts Manager's approval before it can be submitted.
+    """
+    approval = doc.doctype == "Sales Invoice" and doc.meta.has_field(BELOW_MARGIN_FIELD)
+    if approval:
+        doc.set(BELOW_MARGIN_FIELD, 0)
+
     if cint(doc.get("is_return")) or doc.get("custom_warranty_claim"):
         # returns and free warranty replacements carry no selling price
         return
@@ -117,33 +209,112 @@ def validate_selling_margin(doc, method=None):
     if not item_codes:
         return
 
-    margins = dict(
-        frappe.get_all(
+    items = {
+        d.name: d
+        for d in frappe.get_all(
             "Item",
             filters={"name": ("in", list(item_codes)), "custom_margin_percentage": (">", 0)},
             fields=["name", "custom_margin_percentage"],
-            as_list=True,
         )
-    )
+    }
 
+    # an invoice's additional discount lowers each row's net rate; inclusive taxes do too, so then use the rate
+    use_net_rate = approval and not any(tax.get("included_in_print_rate") for tax in doc.get("taxes") or [])
+    below_margin = []
     for row in doc.get("items"):
-        margin = margins.get(row.item_code)
-        if not margin or row.get("is_free_item") or not flt(row.price_list_rate):
+        item = items.get(row.item_code)
+        if not item or row.get("is_free_item"):
             continue
 
+        item_price = get_margin_item_price(item.name)
+        if not item_price:
+            continue
+
+        margin = item.custom_margin_percentage
+        base_price = item_price * flt(row.conversion_factor or 1) / flt(doc.conversion_rate or 1)
         precision = row.precision("rate")
-        minimum_rate = flt(flt(row.price_list_rate) * (1 + flt(margin) / 100), precision)
-        if flt(row.rate, precision) < minimum_rate:
-            frappe.throw(
+        minimum_rate = flt(get_minimum_rate(item_price, margin, row.conversion_factor, doc.conversion_rate), precision)
+        rate = flt(row.net_rate if use_net_rate else row.rate, precision)
+        if rate < minimum_rate:
+            below_margin.append(
                 _(
-                    "Row #{0}: Rate {1} for Item {2} is below its margin price {3} (Price List Rate {4} + {5}% margin)."
+                    "Row #{0}: Rate {1} for Item {2} is below its minimum selling price {3} (Buying Price {4} + {5}% margin)."
                 ).format(
                     row.idx,
-                    bold(frappe.format_value(row.rate, {"fieldtype": "Currency", "options": doc.currency})),
+                    bold(frappe.format_value(rate, {"fieldtype": "Currency", "options": doc.currency})),
                     bold(row.item_code),
                     bold(frappe.format_value(minimum_rate, {"fieldtype": "Currency", "options": doc.currency})),
-                    frappe.format_value(row.price_list_rate, {"fieldtype": "Currency", "options": doc.currency}),
+                    frappe.format_value(base_price, {"fieldtype": "Currency", "options": doc.currency}),
                     flt(margin),
-                ),
-                title=_("Margin Not Met"),
+                )
             )
+
+    if not below_margin:
+        return
+    if not approval:
+        frappe.throw(below_margin[0], title=_("Margin Not Met"))
+
+    doc.set(BELOW_MARGIN_FIELD, 1)
+    if not doc.get(MARGIN_APPROVED_FIELD):
+        frappe.msgprint(
+            "<br>".join(below_margin)
+            + "<br><br>"
+            + _("This discount needs the Accounts Manager's approval before the invoice can be submitted."),
+            title=_("Below Margin Price"),
+            indicator="orange",
+        )
+
+
+def validate_margin_discount_approved(doc, method=None):
+    """doc_events hook: Sales Invoice -> before_submit"""
+    if doc.get(BELOW_MARGIN_FIELD) and not doc.get(MARGIN_APPROVED_FIELD):
+        frappe.throw(
+            _("Rates on this invoice are below the margin price. The Accounts Manager must approve the discount first."),
+            title=_("Discount Approval Required"),
+        )
+
+
+def sync_margin_pricing_rules(item_codes):
+    """Item Price changed for these Items: move their margin Pricing Rule to the new amount."""
+    for item_code in set(filter(None, item_codes)):
+        if frappe.db.get_value("Item", item_code, "custom_margin_percentage") or frappe.db.get_value(
+            "Item", item_code, "custom_margin_pricing_rule"
+        ):
+            sync_margin_pricing_rule(frappe.get_doc("Item", item_code))
+
+
+def sync_margin_from_item_price(doc, method=None):
+    """doc_events hook: Item Price -> on_update, after_delete"""
+    if doc.buying and doc.price_list == get_margin_price_list():
+        sync_margin_pricing_rules([doc.item_code])
+
+
+@frappe.whitelist()
+def get_margin_price_details(item_code):
+    """For the Item form: the default buying price list and the Item's price in it."""
+    return {
+        "price_list": get_margin_price_list(),
+        "item_price": get_margin_item_price(item_code) if frappe.db.exists("Item", item_code) else 0.0,
+    }
+
+
+@frappe.whitelist()
+def create_margin_item_price(item_code, rate):
+    """Create the Item Price the Margin Percentage works from (default buying price list, stock UOM)."""
+    frappe.has_permission("Item Price", "create", throw=True)
+    price_list = get_margin_price_list()
+    if not price_list:
+        frappe.throw(_("Set a Default Buying Price List in Buying Settings first."))
+    if flt(rate) <= 0:
+        frappe.throw(_("Buying Rate must be greater than zero."))
+
+    item_price = frappe.get_doc(
+        {
+            "doctype": "Item Price",
+            "item_code": item_code,
+            "price_list": price_list,
+            "uom": frappe.db.get_value("Item", item_code, "stock_uom"),
+            "price_list_rate": flt(rate),
+        }
+    ).insert()
+    return item_price.name
