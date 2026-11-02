@@ -16,3 +16,5 @@ avera.patches.link_warranty_invoices
 avera.patches.add_quotation_customer_response
 avera.patches.margin_on_item_price
 avera.patches.sales_invoice_margin_approval
+avera.patches.add_customer_details_fields
+avera.patches.add_prospect_lead_field

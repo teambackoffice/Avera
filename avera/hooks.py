@@ -45,6 +45,8 @@ app_include_js = "/assets/avera/js/whatsapp_alert.js"
 # include js in doctype views
 
 doctype_js = {
+    "Customer": "public/js/customer.js",
+    "Prospect": "public/js/prospect.js",
     "Item": "public/js/item.js",
     "Employee": "public/js/employee.js",
     "Purchase Order": "public/js/purchase_order.js",
@@ -55,7 +57,7 @@ doctype_js = {
     "Delivery Note": ["public/js/default_warehouse.js", "public/js/delivery_note.js"],
     "Sales Invoice": "public/js/default_warehouse.js",
     "Quality Inspection": "public/js/quality_inspection.js",
-    "Lead": "public/js/lead_whatsapp.js",
+    "Lead": ["public/js/lead_whatsapp.js", "public/js/lead_opportunity.js"],
     "Leave Allocation": "public/js/leave_allocation.js",
     "Landed Cost Voucher": "public/js/landed_cost_voucher.js",
     "Issue": "public/js/issue.js",
@@ -331,6 +333,13 @@ doc_events = {
     },
     "Lead": {
         "before_insert": "avera.api.email_hook.link_email_to_existing_lead"
+    },
+    "Customer": {
+        "validate": "avera.api.customer_details.validate_new_customer_details",
+        "after_insert": "avera.api.customer_details.create_contact_and_addresses",
+    },
+    "Prospect": {
+        "after_insert": "avera.api.lead_opportunity.create_opportunity_from_prospect"
     }
 }
 # 	"*": {
