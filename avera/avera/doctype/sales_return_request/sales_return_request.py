@@ -76,6 +76,9 @@ class SalesReturnRequest(Document):
 		row.serial_no = "\n".join(serial_nos)
 
 	def validate_return_window(self):
+		if not frappe.get_meta("Customer").has_field(RETURN_WINDOW_FIELD):
+			# the field comes from the avera.patches.add_sales_return_request patch (bench migrate)
+			return
 		days = cint(frappe.db.get_value("Customer", self.customer, RETURN_WINDOW_FIELD))
 		if not days:
 			# no Return Window set on the customer: no limit

@@ -23,3 +23,5 @@ avera.patches.quotation_indicator_shows_customer_response
 avera.patches.add_employee_salary_leave_fields
 avera.patches.setup_anniversary_leave_policies
 avera.patches.add_leave_type_applicable_after_months
+avera.patches.add_sales_return_request
+avera.patches.hide_sales_invoice_loan_and_customer_alias

@@ -47,6 +47,21 @@ frappe.ui.form.on("Sales Return Request", {
 		}
 	},
 
+	customer(frm) {
+		// a different customer: the order, delivery, invoice and items of the previous one no longer apply
+		if (frm._fetching_return_details) return;
+		frm._fetching_return_details = true;
+		Promise.all(["sales_order", "delivery_note", "sales_invoice"].map((field) => frm.set_value(field, null)))
+			.then(() => {
+				frm.clear_table("items");
+				frm.refresh_field("items");
+				set_totals(frm);
+			})
+			.finally(() => {
+				frm._fetching_return_details = false;
+			});
+	},
+
 	sales_order(frm) {
 		if (!frm._fetching_return_details && frm.doc.sales_order) {
 			fetch_return_details(frm, { sales_order: frm.doc.sales_order });
