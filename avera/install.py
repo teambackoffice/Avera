@@ -29,9 +29,34 @@ BLOCKED_DOCTYPES = [
 BLOCKED_PAGES = {"Page": ["point-of-sale"], "Report": ["POS Register"]}
 
 
+# Employee Exit (avera.payroll.employee_exit): HR submits Employee Separation and Gratuity, Finance processes
+# Leave Encashment, whose submit creates the Additional Salary picked up by the final Salary Slip
+EXIT_PERMISSIONS = {
+    "Employee Separation": {"HR Manager": ["submit", "cancel"]},
+    "Gratuity": {"HR Manager": ["submit", "cancel"]},
+    "Leave Encashment": {"Accounts Manager": ["read", "write", "submit", "cancel"]},
+    "Additional Salary": {"Accounts Manager": ["read", "create", "submit", "cancel"]},
+}
+
+
 def after_migrate():
     hide_workspace_links()
     block_pos()
+    grant_exit_permissions()
+
+
+def grant_exit_permissions():
+    """Add the Employee Exit rights on top of the standard permissions (kept via Custom DocPerm)."""
+    from frappe.permissions import add_permission, update_permission_property
+
+    for doctype, roles in EXIT_PERMISSIONS.items():
+        for role, ptypes in roles.items():
+            if not frappe.db.exists("Custom DocPerm", {"parent": doctype, "role": role, "permlevel": 0, "if_owner": 0}):
+                add_permission(doctype, role)
+            for ptype in ptypes:
+                update_permission_property(doctype, role, 0, ptype, 1, validate=False)
+
+    frappe.clear_cache()
 
 
 def block_pos():

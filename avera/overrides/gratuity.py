@@ -2,6 +2,7 @@ import frappe
 from frappe import _, bold
 from frappe.utils import date_diff, flt, getdate
 
+from avera.payroll.employee_exit import validate_settlement_component
 from hrms.payroll.doctype.gratuity.gratuity import Gratuity as StandardGratuity
 from hrms.payroll.doctype.gratuity.gratuity import get_last_salary_slip
 
@@ -27,6 +28,30 @@ class Gratuity(StandardGratuity):
 	- 21 days of last drawn basic salary per year for years 1-5, 30 days beyond
 	- capped at 24 months of basic salary
 	"""
+
+	def validate(self):
+		self.validate_duplicate()
+		self.set_final_payroll_date()
+		super().validate()
+
+	def validate_duplicate(self):
+		"""Final settlement pays gratuity once per employee."""
+		existing = frappe.db.get_value(
+			"Gratuity", {"employee": self.employee, "docstatus": ("<", 2), "name": ("!=", self.name)}
+		)
+		if existing:
+			frappe.throw(
+				_("Gratuity {0} already exists for employee {1}.").format(bold(existing), bold(self.employee))
+			)
+
+	def set_final_payroll_date(self):
+		"""Paid through the Salary Slip: default to the relieving date so it lands in the final payroll."""
+		if not self.pay_via_salary_slip:
+			return
+		if not self.payroll_date:
+			self.payroll_date = frappe.db.get_value("Employee", self.employee, "relieving_date")
+		if self.salary_component:
+			validate_settlement_component(self.salary_component)
 
 	@frappe.whitelist()
 	def calculate_work_experience_and_amount(self) -> dict:
