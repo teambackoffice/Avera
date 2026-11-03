@@ -97,6 +97,9 @@ def make_warranty_claim(source_name, target_doc=None):
 		target.complaint = source.description or source.subject
 		target.complaint_raised_by = source.raised_by
 		target.complaint_date = source.opening_date or nowdate()
+		# the Product ID from the website form is the Serial No: the warranty check then runs from it
+		if (product_id := (source.get("custom_product_id") or "").strip()) and frappe.db.exists("Serial No", product_id):
+			target.serial_no = product_id
 
 	return get_mapped_doc(
 		"Issue",
