@@ -72,19 +72,15 @@ def send_ticket_acknowledgement(doc, method=None):
 def validate_issue_warranty(doc, method=None):
     """Check Avera and supplier warranty status for SUP-08."""
 
-    avera_expiry = getdate(
-        doc.get("custom_avera_warranty_expiry_date")
-    )
-
-    supplier_expiry = getdate(
-        doc.get("custom_supplier_warranty_expiry_date")
-    )
-
     # If either date is missing, warranty status cannot be checked
-    if not avera_expiry or not supplier_expiry:
+    # (check before getdate: getdate of an empty value is today)
+    if not doc.get("custom_avera_warranty_expiry_date") or not doc.get("custom_supplier_warranty_expiry_date"):
         doc.custom_supplier_warranty_status = "Not Checked"
         doc.custom_potential_financial_loss = 0
         return
+
+    avera_expiry = getdate(doc.custom_avera_warranty_expiry_date)
+    supplier_expiry = getdate(doc.custom_supplier_warranty_expiry_date)
 
     today_date = getdate(today())
 
