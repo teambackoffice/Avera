@@ -54,7 +54,7 @@ MAX_ATTACHMENTS = 6
 MAX_ATTACHMENT_SIZE = 10 * 1024 * 1024
 
 
-@frappe.whitelist(allow_guest=True, methods=["POST"])
+@frappe.whitelist(allow_guest=True)  # the website form may call with GET or POST
 @rate_limit(limit=10, seconds=60)
 def submit_support_ticket(name, email, phone=None, product=None, product_id=None, message=None, files=None):
     """
