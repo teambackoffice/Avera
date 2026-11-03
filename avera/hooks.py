@@ -203,6 +203,9 @@ doc_events = {
         "on_submit": "avera.api.product_cost.update_product_cost_from_doc",
         "on_cancel": "avera.api.product_cost.update_product_cost_from_doc",
     },
+    "Leave Encashment": {
+        "on_submit": "avera.payroll.employee_exit.link_additional_salary",
+    },
     "Leave Application": {
         "validate": [
             "avera.overrides.leave_application.validate_allocated_lwp_balance",
@@ -370,6 +373,7 @@ doc_events = {
     "Employee": {
         "validate": "avera.api.employee_setup.validate_salary_and_leave",
         "after_insert": "avera.api.employee_setup.create_salary_and_leave_assignments",
+        "on_update": "avera.payroll.employee_exit.create_leave_encashments",
     },
     "Customer": {
         "validate": "avera.api.customer_details.validate_new_customer_details",
