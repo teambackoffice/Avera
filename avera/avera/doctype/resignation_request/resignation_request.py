@@ -52,6 +52,8 @@ class ResignationRequest(Document):
 			return
 		if frappe.db.get_value("Employee", self.employee, "user_id") != frappe.session.user:
 			frappe.throw(_("You can only raise a resignation request for yourself."), frappe.PermissionError)
+		# only HR records a Termination or Deceased separation
+		self.separation_type = "Resignation"
 
 	def validate_dates(self):
 		if getdate(self.requested_relieving_date) < getdate(self.resignation_letter_date):
@@ -152,7 +154,7 @@ def make_employee_separation(source_name: str, target_doc=None):
 
 	def set_missing_values(source, target):
 		target.boarding_begins_on = today()
-		target.set(SEPARATION_TYPE_FIELD, "Resignation")
+		target.set(SEPARATION_TYPE_FIELD, source.separation_type or "Resignation")
 
 	return get_mapped_doc(
 		"Resignation Request",
