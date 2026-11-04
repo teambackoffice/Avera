@@ -1,0 +1,155 @@
+{
+ "actions": [],
+ "creation": "2026-11-04 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "selected",
+  "scrap",
+  "warranty",
+  "item_code",
+  "item_name",
+  "serial_no",
+  "batch_no",
+  "column_break_qty",
+  "qty",
+  "uom",
+  "warehouse",
+  "rate",
+  "purchase_receipt",
+  "warranty_expiry_date",
+  "warranty_status"
+ ],
+ "fields": [
+  {
+   "fieldname": "selected",
+   "fieldtype": "Check",
+   "label": "Select",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "scrap",
+   "fieldtype": "Check",
+   "label": "Move to Scrap",
+   "in_list_view": 1,
+   "columns": 1,
+   "description": "Transferred to the Scrap Warehouse on submit instead of being replaced"
+  },
+  {
+   "fieldname": "warranty",
+   "fieldtype": "Link",
+   "options": "Warranty",
+   "label": "Warranty",
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "options": "Item",
+   "label": "Item Code",
+   "in_list_view": 1,
+   "columns": 2,
+   "read_only": 1
+  },
+  {
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "label": "Item Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "serial_no",
+   "fieldtype": "Link",
+   "options": "Serial No",
+   "label": "Serial No",
+   "in_list_view": 1,
+   "columns": 2,
+   "read_only": 1
+  },
+  {
+   "fieldname": "batch_no",
+   "fieldtype": "Link",
+   "options": "Batch",
+   "label": "Batch No",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_qty",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "qty",
+   "fieldtype": "Float",
+   "label": "Qty",
+   "default": "1",
+   "in_list_view": 1,
+   "columns": 1,
+   "non_negative": 1,
+   "read_only_depends_on": "eval:doc.serial_no"
+  },
+  {
+   "fieldname": "uom",
+   "fieldtype": "Link",
+   "options": "UOM",
+   "label": "Stock UOM",
+   "read_only": 1
+  },
+  {
+   "fieldname": "warehouse",
+   "fieldtype": "Link",
+   "options": "Warehouse",
+   "label": "Current Warehouse",
+   "in_list_view": 1,
+   "columns": 1,
+   "description": "Where the unit is now (empty when it is no longer in stock)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "rate",
+   "fieldtype": "Currency",
+   "options": "Company:company:default_currency",
+   "label": "Purchase Rate",
+   "description": "Valuation rate of the original purchase, per stock UOM",
+   "read_only": 1
+  },
+  {
+   "fieldname": "purchase_receipt",
+   "fieldtype": "Link",
+   "options": "Purchase Receipt",
+   "label": "Purchase Receipt",
+   "read_only": 1
+  },
+  {
+   "fieldname": "warranty_expiry_date",
+   "fieldtype": "Date",
+   "label": "Warranty Expiry Date",
+   "in_list_view": 1,
+   "columns": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "warranty_status",
+   "fieldtype": "Select",
+   "options": "\nValid\nExpired\nNo Expiry Date",
+   "label": "Warranty Status",
+   "in_list_view": 1,
+   "columns": 1,
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-04 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Avera",
+ "name": "Supplier Warranty Claim Item",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 1
+}

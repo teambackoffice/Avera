@@ -330,6 +330,11 @@ doc_events = {
         "on_cancel": "avera.marketplace.stock.queue_stock_update",
         "on_update_after_submit": "avera.marketplace.stock.queue_stock_update"
     },
+    "Stock Entry": {
+        "before_submit": "avera.avera.doctype.supplier_warranty_claim.supplier_warranty_claim.validate_replacement_serials",
+        "on_submit": "avera.avera.doctype.supplier_warranty_claim.supplier_warranty_claim.update_claim_from_stock_entry",
+        "on_cancel": "avera.avera.doctype.supplier_warranty_claim.supplier_warranty_claim.update_claim_from_stock_entry",
+    },
     "Stock Ledger Entry": {
         "on_submit": "avera.marketplace.stock.queue_stock_update"
     },
