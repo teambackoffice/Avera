@@ -2,6 +2,9 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, get_link_to_form, strip_html
 
+# QC Manager's final workflow states; both submit the inspection
+QC_DECIDED_STATES = ("Approved", "Rejected")
+
 def set_accepted_rejected_qty(doc, method):
     """Split received qty into accepted/rejected based on linked Quality Inspection status.
     Runs before ERPNext's validation so Received = Accepted + Rejected is checked on the result."""
@@ -31,6 +34,14 @@ def set_accepted_rejected_qty(doc, method):
                     {"is_rejected_warehouse": 1, "company": doc.company},
                     "name"
                 )
+            if not item.rejected_warehouse:
+                frappe.throw(
+                    _("Row #{0}: Quality Inspection {1} rejected item {2}, but no Rejected Warehouse is set. "
+                      "Mark a warehouse of {3} as 'Is Rejected Warehouse'.").format(
+                        item.idx, item.quality_inspection, frappe.bold(item.item_code), doc.company
+                    ),
+                    title=_("Rejected Warehouse Missing"),
+                )
         else:
             # Rejection only comes from QC; clear stale rejected qty when the
             # inspection is accepted, pending, or no longer linked
@@ -41,7 +52,7 @@ def set_accepted_rejected_qty(doc, method):
 
 
 def validate_qc_approved(doc, method):
-    """Block PR submit until QC Manager has approved inspection for items requiring it."""
+    """Block PR submit until QC Manager has approved or rejected the inspection for items requiring it."""
     for item in doc.items:
         if not item.item_code:
             continue
@@ -58,10 +69,10 @@ def validate_qc_approved(doc, method):
         workflow_state = frappe.db.get_value(
             "Quality Inspection", item.quality_inspection, "workflow_state"
         )
-        if workflow_state != "Approved":
+        if workflow_state not in QC_DECIDED_STATES:
             frappe.throw(
                 f"Quality Inspection {item.quality_inspection} for item {item.item_code} "
-                f"is not yet Approved by QC Manager (current state: {workflow_state})"
+                f"is not yet Approved or Rejected by QC Manager (current state: {workflow_state})"
             )
 
 
@@ -113,8 +124,9 @@ def create_quality_inspections(doc, method):
 
 
 def submit_purchase_receipt_on_qc_approval(doc, method):
-    """Submit the draft Purchase Receipt once every Quality Inspection it needs is Approved."""
-    if doc.reference_type != "Purchase Receipt" or doc.get("workflow_state") != "Approved":
+    """Submit the draft Purchase Receipt once every Quality Inspection it needs is Approved or Rejected;
+    rejected rows go to the rejected warehouse (set_accepted_rejected_qty)."""
+    if doc.reference_type != "Purchase Receipt" or doc.get("workflow_state") not in QC_DECIDED_STATES:
         return
 
     pr = frappe.get_doc("Purchase Receipt", doc.reference_name)
@@ -127,7 +139,8 @@ def submit_purchase_receipt_on_qc_approval(doc, method):
         ):
             continue
         if not item.quality_inspection or (
-            frappe.db.get_value("Quality Inspection", item.quality_inspection, "workflow_state") != "Approved"
+            frappe.db.get_value("Quality Inspection", item.quality_inspection, "workflow_state")
+            not in QC_DECIDED_STATES
         ):
             return
 

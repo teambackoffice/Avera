@@ -2,6 +2,7 @@ frappe.ui.form.on("Purchase Receipt", {
     refresh(frm) {
         setTimeout(() => {
             frm.remove_custom_button(__("Make Stock Entry"), __("Create"));
+            frm.remove_custom_button(__("Purchase Invoice"), __("Get Items From"));
         }, 0);
 
         // Fallback: find any element whose exact text is "Quality Inspection(s)"

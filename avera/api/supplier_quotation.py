@@ -89,3 +89,27 @@ def get_rfq_containing_supplier(doctype, txt, searchfield, start, page_len, filt
         doctype, txt, searchfield, start, page_len + len(quoted), filters
     )
     return [row for row in rfqs if row.name not in quoted][:page_len]
+
+
+@frappe.whitelist()
+def get_ordered_supplier_quotations(exclude_purchase_order=None):
+    """Supplier Quotations already pulled into a non-cancelled Purchase Order."""
+    po = frappe.qb.DocType("Purchase Order")
+    po_item = frappe.qb.DocType("Purchase Order Item")
+
+    query = (
+        frappe.qb.from_(po_item)
+        .join(po)
+        .on(po.name == po_item.parent)
+        .select(po_item.supplier_quotation)
+        .distinct()
+        .where(
+            (po.docstatus < 2)
+            & (po_item.supplier_quotation.isnotnull())
+            & (po_item.supplier_quotation != "")
+        )
+    )
+    if exclude_purchase_order:
+        query = query.where(po.name != exclude_purchase_order)
+
+    return query.run(pluck=True)

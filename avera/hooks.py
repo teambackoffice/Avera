@@ -181,6 +181,7 @@ override_doctype_class = {
         "avera.overrides.gratuity.Gratuity",
     "Landed Cost Voucher":
         "avera.overrides.landed_cost_voucher.LandedCostVoucher",
+    "Purchase Receipt": "avera.overrides.purchase_receipt.PurchaseReceipt",
     "Quotation": "avera.overrides.selling_margin.Quotation",
     "Sales Order": "avera.overrides.selling_margin.SalesOrder",
     "Delivery Note": "avera.overrides.selling_margin.DeliveryNote",
@@ -303,6 +304,13 @@ doc_events = {
     },
     "Supplier Quotation": {
         "validate": "avera.api.supplier_quotation.validate_one_quotation_per_supplier"
+    },
+    "Loan Application": {
+        "validate": [
+            "avera.api.loan_application.set_reporting_manager_email",
+            "avera.api.loan_application.set_status_from_workflow",
+            "avera.api.loan_application.validate_approvers",
+        ],
     },
     "Quotation": {
         "validate": [
@@ -445,6 +453,8 @@ scheduler_events = {
 override_whitelisted_methods = {
     "erpnext.stock.doctype.purchase_receipt.purchase_receipt.make_purchase_invoice":
         "avera.overrides.purchase_receipt.make_purchase_invoice",
+    "erpnext.buying.doctype.supplier_quotation.supplier_quotation.make_purchase_order":
+        "avera.overrides.supplier_quotation.make_purchase_order",
 }
 #
 # each overriding function accepts a `data` argument;
@@ -525,7 +535,11 @@ website_route_rules = [
 
 
 fixtures = [
-    {"dt": "Custom Field", "filters": [["dt", "=", "Lead"]]},
+    {"dt": "Custom Field", "filters": [["dt", "in", ["Lead", "Loan Application"]]]},
+    # site customisations only; system-generated ones are recreated by the apps that own them
+    {"dt": "Property Setter", "filters": [["is_system_generated", "=", 0]]},
+    # Loan Application approval emails (avera.api.loan_application)
+    {"dt": "Notification", "filters": [["name", "in", ["Loan Application - Manager Approval", "Loan Application - HR Approval"]]]},
     {"dt": "Print Format", "filters": [["name", "in",["Tax Invoice Print", "Sales Order Print", "Sales Quotation"]
             ]
         ]
