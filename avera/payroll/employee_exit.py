@@ -7,7 +7,7 @@ relieving date, so the final payroll picks each one up exactly once. End of Serv
 import frappe
 from frappe import _
 from frappe.desk.form.assign_to import add as assign_to
-from frappe.utils import get_link_to_form
+from frappe.utils import get_link_to_form, getdate
 from frappe.utils.user import get_users_with_role
 
 from hrms.payroll.doctype.salary_structure_assignment.salary_structure_assignment import (
@@ -15,6 +15,7 @@ from hrms.payroll.doctype.salary_structure_assignment.salary_structure_assignmen
 )
 
 FINANCE_ROLE = "Accounts Manager"
+FINAL_SLIP_FIELD = "custom_is_final_salary_slip"
 
 
 def create_leave_encashments(doc, method=None):
@@ -140,3 +141,32 @@ def assign_to_finance(doc):
 			),
 		}
 	)
+
+
+def set_final_salary_slip(doc, method=None):
+	"""doc_events hook: Salary Slip -> validate
+
+	The slip whose period holds the employee's relieving date is their final one; HR is emailed when it
+	is submitted (Notification "Final Salary Slip Submitted").
+	"""
+	relieving_date = frappe.db.get_value("Employee", doc.employee, "relieving_date")
+	doc.set(
+		FINAL_SLIP_FIELD,
+		int(bool(relieving_date) and getdate(doc.start_date) <= getdate(relieving_date) <= getdate(doc.end_date)),
+	)
+
+
+def validate_employee_separation_submitted(doc, method=None):
+	"""doc_events hook: Salary Slip -> before_submit
+
+	Final payroll comes after HR has completed the exit: the Employee Separation must be submitted first.
+	"""
+	if not doc.get(FINAL_SLIP_FIELD):
+		return
+	if not frappe.db.exists("Employee Separation", {"employee": doc.employee, "docstatus": 1}):
+		frappe.throw(
+			_("Submit the Employee Separation of {0} before submitting their final Salary Slip.").format(
+				frappe.bold(doc.employee_name or doc.employee)
+			),
+			title=_("Employee Separation Pending"),
+		)
