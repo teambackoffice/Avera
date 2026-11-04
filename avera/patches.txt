@@ -29,3 +29,4 @@ avera.patches.add_issue_website_fields
 avera.patches.setup_qc_rejected_warehouse
 avera.patches.hide_customer_loan_details_tab
 avera.patches.resignation_review_flow
+avera.patches.add_separation_type

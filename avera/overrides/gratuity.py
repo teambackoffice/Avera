@@ -53,6 +53,22 @@ class Gratuity(StandardGratuity):
 		if self.salary_component:
 			validate_settlement_component(self.salary_component)
 
+	def on_cancel(self):
+		"""HRMS always reverses GL entries, which a Gratuity paid through the Salary Slip never made, so
+		its cancel fails; cancel its Additional Salary instead, so the amount leaves the final payroll."""
+		if not self.pay_via_salary_slip:
+			return super().on_cancel()
+
+		self.ignore_linked_doctypes = ["GL Entry", "Payment Ledger Entry", "Advance Payment Ledger Entry"]
+		for name in frappe.get_all(
+			"Additional Salary", {"ref_doctype": self.doctype, "ref_docname": self.name, "docstatus": 1}, pluck="name"
+		):
+			# HR Manager cannot cancel Additional Salary; this one follows the Gratuity
+			additional_salary = frappe.get_doc("Additional Salary", name)
+			additional_salary.flags.ignore_permissions = True
+			additional_salary.cancel()
+		self.set_status(update=True)
+
 	@frappe.whitelist()
 	def calculate_work_experience_and_amount(self) -> dict:
 		current_work_experience = self.get_work_experience()
