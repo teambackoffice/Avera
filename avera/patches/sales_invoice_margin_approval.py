@@ -14,9 +14,23 @@ BELOW_MARGIN = f"doc.is_return == 0 and doc.{BELOW_MARGIN_FIELD} == 1"
 
 def execute():
     """Sales Invoices below the margin price need the Accounts Manager's approval (avera.api.margin)."""
+    setup_margin_approval(
+        "Sales Invoice",
+        workflow_name="Sales Invoice Approval",
+        approver=APPROVER,
+        submitter=APPROVER,
+        below_margin=BELOW_MARGIN,
+    )
+
+
+def setup_margin_approval(doctype, workflow_name, approver, submitter, below_margin):
+    """Below Margin Price / Discount Approved fields, and the discount approval states in the
+    doctype's active workflow (a new one is created if it has none).
+
+    submitter: role that submits a draft without a discount, and an approved one"""
     create_custom_fields(
         {
-            "Sales Invoice": [
+            doctype: [
                 {
                     "fieldname": BELOW_MARGIN_FIELD,
                     "fieldtype": "Check",
@@ -25,7 +39,7 @@ def execute():
                     "read_only": 1,
                     "no_copy": 1,
                     "in_standard_filter": 1,
-                    # only shown on an invoice that has the discount
+                    # only shown on a document that has the discount
                     "depends_on": f"eval:doc.{BELOW_MARGIN_FIELD}",
                 },
                 {
@@ -49,8 +63,8 @@ def execute():
         if not frappe.db.exists("Workflow Action Master", action):
             frappe.get_doc({"doctype": "Workflow Action Master", "workflow_action_name": action}).insert()
 
-    name = frappe.db.get_value("Workflow", {"document_type": "Sales Invoice", "is_active": 1})
-    workflow = frappe.get_doc("Workflow", name) if name else new_workflow()
+    name = frappe.db.get_value("Workflow", {"document_type": doctype, "is_active": 1})
+    workflow = frappe.get_doc("Workflow", name) if name else new_workflow(doctype, workflow_name, submitter)
 
     draft = next(s.state for s in workflow.states if s.doc_status == "0")
     submitted = next(s.state for s in workflow.states if s.doc_status == "1")
@@ -62,20 +76,20 @@ def execute():
         if state not in states:
             workflow.append(
                 "states",
-                {"state": state, "doc_status": "0", "allow_edit": APPROVER, "update_field": value and MARGIN_APPROVED_FIELD, "update_value": value},
+                {"state": state, "doc_status": "0", "allow_edit": approver, "update_field": value and MARGIN_APPROVED_FIELD, "update_value": value},
             )
 
-    # the normal Submit of a sales invoice is not offered while it is below the margin price
+    # the normal Submit is not offered while the document is below the margin price
     for t in workflow.transitions:
         if t.state == draft and t.next_state == submitted and BELOW_MARGIN_FIELD not in (t.condition or ""):
             t.condition = f"({t.condition}) and not doc.{BELOW_MARGIN_FIELD}" if t.condition else f"not doc.{BELOW_MARGIN_FIELD}"
 
     existing = {(t.state, t.action) for t in workflow.transitions}
     for state, action, next_state, allowed, condition in (
-        (draft, SEND, PENDING, "Sales User", BELOW_MARGIN),
-        (PENDING, APPROVE, APPROVED, APPROVER, None),
-        (PENDING, REJECT, draft, APPROVER, None),
-        (APPROVED, "Submit", submitted, APPROVER, None),
+        (draft, SEND, PENDING, "Sales User", below_margin),
+        (PENDING, APPROVE, APPROVED, approver, None),
+        (PENDING, REJECT, draft, approver, None),
+        (APPROVED, "Submit", submitted, submitter, None),
     ):
         if (state, action) not in existing:
             workflow.append(
@@ -86,21 +100,21 @@ def execute():
     workflow.save()
 
 
-def new_workflow():
+def new_workflow(doctype, workflow_name, submitter):
     return frappe.get_doc(
         {
             "doctype": "Workflow",
-            "workflow_name": "Sales Invoice Approval",
-            "document_type": "Sales Invoice",
+            "workflow_name": workflow_name,
+            "document_type": doctype,
             "workflow_state_field": "workflow_state",
             "is_active": 1,
             "send_email_alert": 0,
             "states": [
                 {"state": "Draft", "doc_status": "0", "allow_edit": "Sales User"},
-                {"state": "Submitted", "doc_status": "1", "allow_edit": APPROVER},
+                {"state": "Submitted", "doc_status": "1", "allow_edit": submitter},
             ],
             "transitions": [
-                {"state": "Draft", "action": "Submit", "next_state": "Submitted", "allowed": APPROVER, "allow_self_approval": 1},
+                {"state": "Draft", "action": "Submit", "next_state": "Submitted", "allowed": submitter, "allow_self_approval": 1},
             ],
         }
     )

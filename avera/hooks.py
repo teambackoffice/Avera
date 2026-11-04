@@ -326,6 +326,7 @@ doc_events = {
             "avera.api.margin.validate_selling_margin",
             "avera.api.quotation_status.set_status",
         ],
+        "before_submit": "avera.api.margin.validate_margin_discount_approved",
         "on_submit": "avera.api.crm_status.update_crm_from_quotation",
         "on_cancel": [
             "avera.api.quotation_status.clear_on_cancel",
