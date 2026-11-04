@@ -375,7 +375,11 @@ doc_events = {
     },
     "Issue": {
         "after_insert": "avera.support.issue.send_ticket_acknowledgement",
-        "validate": "avera.support.issue.validate_issue_warranty"
+        "validate": [
+            "avera.support.issue.set_invoice_warranty",  # before the warranty status, which uses its expiry
+            "avera.support.issue.validate_issue_warranty",
+            "avera.support.issue.set_quality_checks",
+        ]
     },
     "Communication": {
         "after_insert": "avera.api.email_hook.tag_email_lead"
