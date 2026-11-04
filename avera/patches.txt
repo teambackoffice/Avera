@@ -29,3 +29,4 @@ avera.patches.add_issue_website_fields
 avera.patches.setup_qc_rejected_warehouse
 avera.patches.hide_customer_loan_details_tab
 avera.patches.add_sick_leave_deduction_component
+avera.patches.set_salary_payable_as_payroll_payable
