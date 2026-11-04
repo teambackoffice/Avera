@@ -7,6 +7,8 @@ from frappe.model.document import Document
 from frappe.model.mapper import get_mapped_doc
 from frappe.utils import getdate, today
 
+from avera.payroll.employee_exit import SEPARATION_TYPE_FIELD
+
 HR_ROLES = ("HR User", "HR Manager", "System Manager")
 
 PENDING_MANAGER = "Pending Manager Review"
@@ -150,6 +152,7 @@ def make_employee_separation(source_name: str, target_doc=None):
 
 	def set_missing_values(source, target):
 		target.boarding_begins_on = today()
+		target.set(SEPARATION_TYPE_FIELD, "Resignation")
 
 	return get_mapped_doc(
 		"Resignation Request",

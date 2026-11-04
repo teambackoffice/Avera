@@ -16,6 +16,8 @@ from hrms.payroll.doctype.salary_structure_assignment.salary_structure_assignmen
 
 FINANCE_ROLE = "Accounts Manager"
 FINAL_SLIP_FIELD = "custom_is_final_salary_slip"
+SEPARATION_TYPE_FIELD = "custom_separation_type"
+SEPARATION_TYPES = ("Resignation", "Termination", "Deceased")
 
 
 def create_leave_encashments(doc, method=None):
@@ -170,3 +172,56 @@ def validate_employee_separation_submitted(doc, method=None):
 			),
 			title=_("Employee Separation Pending"),
 		)
+
+
+def get_separation_type(employee):
+	"""Separation Type of the employee's latest submitted Employee Separation."""
+	separations = frappe.get_all(
+		"Employee Separation",
+		filters={"employee": employee, "docstatus": 1},
+		fields=[SEPARATION_TYPE_FIELD],
+		order_by="creation desc",
+		limit=1,
+	)
+	return separations[0].get(SEPARATION_TYPE_FIELD) if separations else None
+
+
+def validate_separation_for_gratuity(doc, method=None):
+	"""doc_events hook: Gratuity -> before_submit
+
+	Submitting the Gratuity closes the employee's exit, so the Employee Separation must be submitted
+	with its Separation Type first.
+	"""
+	if not get_separation_type(doc.employee):
+		frappe.throw(
+			_("Submit the Employee Separation of {0}, with its Separation Type, before submitting the Gratuity.").format(
+				frappe.bold(doc.employee_name or doc.employee)
+			),
+			title=_("Employee Separation Pending"),
+		)
+
+
+def set_employee_left(doc, method=None):
+	"""doc_events hook: Gratuity -> on_submit
+
+	The employee has left: Status "Left" (the status ERPNext and HRMS treat as exited) and the
+	Separation Type (Resignation / Termination / Deceased) from the Employee Separation.
+	"""
+	employee = frappe.get_doc("Employee", doc.employee)
+	employee.status = "Left"
+	employee.set(SEPARATION_TYPE_FIELD, get_separation_type(doc.employee))
+	employee.flags.ignore_permissions = True
+	employee.save()
+
+
+def reset_employee_left(doc, method=None):
+	"""doc_events hook: Gratuity -> on_cancel: the exit is reopened."""
+	if frappe.db.exists("Gratuity", {"employee": doc.employee, "docstatus": 1, "name": ("!=", doc.name)}):
+		return
+	employee = frappe.get_doc("Employee", doc.employee)
+	if employee.status != "Left":
+		return
+	employee.status = "Active"
+	employee.set(SEPARATION_TYPE_FIELD, None)
+	employee.flags.ignore_permissions = True
+	employee.save()
