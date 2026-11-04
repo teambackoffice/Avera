@@ -93,7 +93,10 @@ def set_invoice_warranty(doc, method=None):
     )
     if invoice.docstatus != 1:
         frappe.throw(_("Invoice {0} is not submitted.").format(frappe.bold(doc.custom_invoice_id)))
-    if doc.customer and invoice.customer != doc.customer:
+    if not doc.customer:
+        # the Issue's customer is the invoice's (the form also fills it when the Invoice ID is chosen)
+        doc.customer = invoice.customer
+    elif invoice.customer != doc.customer:
         frappe.throw(
             _("Invoice {0} belongs to {1}, not to this Issue's customer.").format(
                 frappe.bold(doc.custom_invoice_id), frappe.bold(invoice.customer)

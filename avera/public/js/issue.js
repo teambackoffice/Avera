@@ -26,6 +26,15 @@ frappe.ui.form.on("Issue", {
         );
     },
 
+    custom_invoice_id(frm) {
+        if (!frm.doc.custom_invoice_id) return;
+        frappe.db.get_value("Sales Invoice", frm.doc.custom_invoice_id, "customer").then(({ message }) => {
+            if (message && message.customer !== frm.doc.customer) {
+                frm.set_value("customer", message.customer);
+            }
+        });
+    },
+
     custom_quality_check_template(frm) {
         frm.clear_table("custom_quality_checks");
         if (!frm.doc.custom_quality_check_template) {
