@@ -16,7 +16,7 @@ frappe.ui.form.on("Resignation Request", {
 
 	refresh(frm) {
 		const is_hr = HR_ROLES.some((role) => frappe.user.has_role(role));
-		frm.toggle_enable("employee", is_hr);
+		frm.toggle_enable(["employee", "separation_type"], is_hr);
 		// reviewed requests are closed (set_read_only takes no argument, it always locks the form)
 		if (!frm.is_new() && !PENDING_STATUSES.includes(frm.doc.status)) frm.set_read_only();
 
