@@ -2,6 +2,21 @@ import frappe
 from frappe.utils import add_days, get_link_to_form
 
 
+def _get_serial_nos(item):
+    """Serial Nos of a receipt / delivery row: typed in the row, or (v16) in its Serial and Batch Bundle."""
+    if item.get("serial_no"):
+        return [serial.strip() for serial in item.serial_no.split("\n") if serial.strip()]
+    # on submit ERPNext creates the bundle in the database only, not on the row passed to the hooks
+    bundle = item.get("serial_and_batch_bundle") or (
+        item.name and frappe.db.get_value(item.doctype, item.name, "serial_and_batch_bundle")
+    )
+    if bundle:
+        from erpnext.stock.serial_batch_bundle import get_serial_nos
+
+        return get_serial_nos(bundle)
+    return []
+
+
 def _create_warranty(source_doctype, source, item, period_days, serial_no=None):
     if not period_days:
         frappe.throw(
@@ -58,7 +73,7 @@ def _create_warranty(source_doctype, source, item, period_days, serial_no=None):
     else:
         warranty.custom_purchase_receipt = source.name
         warranty.custom_purchase_order = item.get("purchase_order")
-        warranty.custom_supplier = source.supplier
+        warranty.supplier = source.supplier
 
     warranty.description = (
         f"Auto-created from {source_doctype}: {source.name}"
@@ -102,14 +117,7 @@ def make_warranty(source_doctype, source_name):
         )
 
     # Handle multiple serial numbers
-    serials = []
-
-    if item.serial_no:
-        serials = [
-            serial.strip()
-            for serial in item.serial_no.split("\n")
-            if serial.strip()
-        ]
+    serials = _get_serial_nos(item)
 
     if serials:
         warranty_names = []
@@ -153,14 +161,7 @@ def create_warranty_from_delivery_note(doc, method=None):
         )
 
         # Delivery Note can contain multiple serial numbers
-        serials = []
-
-        if item.serial_no:
-            serials = [
-                serial.strip()
-                for serial in item.serial_no.split("\n")
-                if serial.strip()
-            ]
+        serials = _get_serial_nos(item)
 
         if serials:
             # Create one Warranty per Serial No
@@ -198,14 +199,7 @@ def create_warranty_from_purchase_receipt(doc, method=None):
             "custom_warranty_period_sales_days"
         )
 
-        serials = []
-
-        if item.serial_no:
-            serials = [
-                serial.strip()
-                for serial in item.serial_no.split("\n")
-                if serial.strip()
-            ]
+        serials = _get_serial_nos(item)
 
         if serials:
             for serial in serials:
@@ -334,7 +328,7 @@ def link_warranty_to_invoice(doc, method=None):
             "docstatus": ["<", 2],
             warranty_invoice_field: ["is", "not set"],
         }
-        serials = [s.strip() for s in (item.get("serial_no") or "").split("\n") if s.strip()]
+        serials = _get_serial_nos(item)
         if serials:
             filters["serial_no"] = ["in", serials]
 

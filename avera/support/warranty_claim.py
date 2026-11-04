@@ -12,6 +12,8 @@ from frappe.custom.doctype.property_setter.property_setter import make_property_
 from frappe.model.mapper import get_mapped_doc
 from frappe.utils import formatdate, get_link_to_form, getdate, now_datetime, nowdate, strip_html
 
+from avera.api.default_warehouse import get_default_source_warehouse
+
 WARRANTY_CLAIM_STATUSES = "\nOpen\nInspecting\nReplacement Issued\nRejected\nWork In Progress\nClosed\nCancelled"
 DAMAGED_WAREHOUSE_NAME = "Damaged Warehouse"
 LINKED_DOCTYPES = ("Stock Entry", "Delivery Note", "Purchase Invoice")
@@ -116,7 +118,7 @@ def make_warranty_claim(source_name, target_doc=None):
 def set_warranty_details(doc, method=None):
 	if doc.company:
 		doc.custom_damaged_warehouse = doc.custom_damaged_warehouse or _get_damaged_warehouse(doc.company)
-		doc.custom_store_warehouse = doc.custom_store_warehouse or frappe.db.get_single_value("Stock Settings", "default_warehouse")
+		doc.custom_store_warehouse = doc.custom_store_warehouse or get_default_source_warehouse(doc.company)
 
 	if not (doc.serial_no or (doc.item_code and doc.custom_batch_no)):
 		return
@@ -268,6 +270,7 @@ def receive_for_inspection(warranty_claim):
 
 	se = frappe.new_doc("Stock Entry")
 	se.stock_entry_type = "Material Receipt"
+	se.purpose = "Material Receipt"
 	se.company = claim.company
 	se.custom_warranty_claim = claim.name
 	se.remarks = _("Defective item received for Warranty Claim {0}").format(claim.name)
@@ -285,6 +288,9 @@ def receive_for_inspection(warranty_claim):
 			"batch_no": claim.custom_batch_no if has_batch else None,
 		},
 	)
+	# Serial No / Batch No on Stock Entry rows are customised to fetch the item's naming series, which
+	# would replace the defective unit's serial; this row is built from the validated claim
+	se.flags.ignore_links = True
 	se.insert()
 	se.submit()
 
