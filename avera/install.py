@@ -43,6 +43,8 @@ def after_migrate():
     hide_workspace_links()
     block_pos()
     grant_exit_permissions()
+    hide_lending_fields()
+    setup_loan_application_workflow()
 
 
 def grant_exit_permissions():
@@ -57,6 +59,20 @@ def grant_exit_permissions():
                 update_permission_property(doctype, role, 0, ptype, 1, validate=False)
 
     frappe.clear_cache()
+
+
+def setup_loan_application_workflow():
+    from avera.api.loan_application import setup_loan_application_workflow
+
+    setup_loan_application_workflow()
+
+
+def hide_lending_fields():
+    """Re-applied after every migrate: the Lending app may be installed after these patches have run."""
+    from avera.patches import hide_customer_loan_details_tab, hide_sales_invoice_loan_and_customer_alias
+
+    hide_sales_invoice_loan_and_customer_alias.execute()
+    hide_customer_loan_details_tab.execute()
 
 
 def block_pos():

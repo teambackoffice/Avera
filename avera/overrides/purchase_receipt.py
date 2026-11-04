@@ -1,9 +1,19 @@
 import frappe
 from erpnext.stock.doctype.purchase_receipt.purchase_receipt import (
+    PurchaseReceipt as ERPNextPurchaseReceipt,
     make_purchase_invoice as erpnext_make_purchase_invoice,
 )
 from frappe import _
-from frappe.utils import get_link_to_form
+from frappe.utils import flt, get_link_to_form
+
+
+class PurchaseReceipt(ERPNextPurchaseReceipt):
+    def validate_qi_rejection(self, row):
+        """Stock Settings stop a receipt whose inspection was rejected. Allow it when the whole
+        row is received into the rejected warehouse (avera.qc.purchase_receipt.set_accepted_rejected_qty)."""
+        if row.rejected_warehouse and flt(row.rejected_qty) and not flt(row.qty):
+            return
+        super().validate_qi_rejection(row)
 
 
 @frappe.whitelist()

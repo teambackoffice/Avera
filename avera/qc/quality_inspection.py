@@ -21,7 +21,11 @@ def mark_unmeasured_readings_manual(doc, method):
 def sync_status_from_readings(doc, method):
     """Derive the overall inspection status from the parameter (reading) statuses.
     The inspection stays blank until every parameter has a status, and is
-    Accepted only when every parameter is Accepted."""
+    Accepted only when every parameter is Accepted. The QC Manager's Reject action always rejects."""
+    if doc.get("workflow_state") == "Rejected":
+        doc.status = "Rejected"
+        return
+
     if not doc.readings:
         return
 

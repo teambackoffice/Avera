@@ -7,6 +7,7 @@ frappe.ui.form.on("Purchase Order", {
         setTimeout(() => {
             frm.remove_custom_button(__("Material Request"), __("Get Items From"));
             frm.remove_custom_button(__("Link to Material Request"), __("Tools"));
+            add_supplier_quotation_button(frm);
         }, 0);
 
         if (!frm.doc.name || frm.is_new()) return;
@@ -82,4 +83,49 @@ function remove_guarded_create_buttons(frm, doctypes) {
     doctypes.forEach((doctype) => {
         frm.remove_custom_button(__(button_labels[doctype] || doctype), __("Create"));
     });
+}
+// Same as ERPNext's "Get Items From > Supplier Quotation", but hides quotations already on a Purchase Order.
+function add_supplier_quotation_button(frm) {
+    if (frm.doc.docstatus !== 0) return;
+    frm.remove_custom_button(__("Supplier Quotation"), __("Get Items From"));
+    frm.add_custom_button(
+        __("Supplier Quotation"),
+        () => {
+            if (!frm.doc.supplier) {
+                frappe.msgprint({
+                    title: __("Supplier Required"),
+                    message: __("Please select a Supplier before fetching items from a Supplier Quotation."),
+                    indicator: "orange",
+                });
+                return;
+            }
+
+            frappe
+                .xcall("avera.api.supplier_quotation.get_ordered_supplier_quotations", {
+                    exclude_purchase_order: frm.is_new() ? null : frm.doc.name,
+                })
+                .then((ordered) => {
+                    const filters = {
+                        docstatus: 1,
+                        status: ["not in", ["Stopped", "Expired"]],
+                    };
+                    if (ordered.length) filters.name = ["not in", ordered];
+
+                    erpnext.utils.map_current_doc({
+                        method: "erpnext.buying.doctype.supplier_quotation.supplier_quotation.make_purchase_order",
+                        source_doctype: "Supplier Quotation",
+                        target: frm,
+                        setters: {
+                            supplier: frm.doc.supplier,
+                            valid_till: undefined,
+                        },
+                        get_query_filters: filters,
+                        allow_child_item_selection: true,
+                        child_fieldname: "items",
+                        child_columns: ["item_code", "item_name", "qty", "rate", "amount"],
+                    });
+                });
+        },
+        __("Get Items From")
+    );
 }
