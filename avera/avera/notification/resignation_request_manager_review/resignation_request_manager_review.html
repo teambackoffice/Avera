@@ -1,0 +1,9 @@
+<p>{{ doc.employee_name }} has submitted a resignation request. As their Reporting Manager, please review it and Approve or Reject.</p>
+<table>
+	<tr><td>Employee</td><td><b>{{ doc.employee }}: {{ doc.employee_name }}</b></td></tr>
+	<tr><td>Department</td><td><b>{{ doc.department or "" }}</b></td></tr>
+	<tr><td>Resignation Letter Date</td><td><b>{{ frappe.utils.formatdate(doc.resignation_letter_date) }}</b></td></tr>
+	<tr><td>Requested Last Working Date</td><td><b>{{ frappe.utils.formatdate(doc.requested_relieving_date) }}</b></td></tr>
+	<tr><td>Reason</td><td><b>{{ doc.reason_for_leaving }}</b></td></tr>
+</table>
+<p><a href="{{ frappe.utils.get_url_to_form(doc.doctype, doc.name) }}">{{ _("Open") }} {{ doc.name }}</a></p>

@@ -179,6 +179,8 @@ override_doctype_class = {
         "avera.overrides.quality_inspection.QualityInspection",
     "Gratuity":
         "avera.overrides.gratuity.Gratuity",
+    "Employee Separation":
+        "avera.overrides.employee_separation.EmployeeSeparation",
     "Landed Cost Voucher":
         "avera.overrides.landed_cost_voucher.LandedCostVoucher",
     "Purchase Receipt": "avera.overrides.purchase_receipt.PurchaseReceipt",
@@ -207,6 +209,11 @@ doc_events = {
     "Leave Encashment": {
         "on_submit": "avera.payroll.employee_exit.link_additional_salary",
     },
+    "Gratuity": {
+        "before_submit": "avera.payroll.employee_exit.validate_separation_for_gratuity",
+        "on_submit": "avera.payroll.employee_exit.set_employee_left",
+        "on_cancel": "avera.payroll.employee_exit.reset_employee_left",
+    },
     "Leave Application": {
         "validate": [
             "avera.overrides.leave_application.validate_allocated_lwp_balance",
@@ -215,10 +222,12 @@ doc_events = {
     },
     "Salary Slip": {
         "validate": [
+            "avera.payroll.employee_exit.set_final_salary_slip",
             "avera.payroll.unpaid_leave.apply_unpaid_leave_deduction",
             "avera.payroll.sick_leave.apply_sick_leave_deduction",
             "avera.payroll.wage_protection.enforce_deduction_cap",  # must run last
-        ]
+        ],
+        "before_submit": "avera.payroll.employee_exit.validate_employee_separation_submitted",
     },
     "Purchase Receipt": {
         "before_validate": [

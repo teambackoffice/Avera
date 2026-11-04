@@ -2,6 +2,7 @@
 // For license information, please see license.txt
 
 const HR_ROLES = ["HR User", "HR Manager", "System Manager"];
+const PENDING_STATUSES = ["Pending Manager Review", "Pending HR Review"];
 
 frappe.ui.form.on("Resignation Request", {
 	onload(frm) {
@@ -15,13 +16,22 @@ frappe.ui.form.on("Resignation Request", {
 
 	refresh(frm) {
 		const is_hr = HR_ROLES.some((role) => frappe.user.has_role(role));
-		frm.toggle_enable("employee", is_hr);
+		frm.toggle_enable(["employee", "separation_type"], is_hr);
 		// reviewed requests are closed (set_read_only takes no argument, it always locks the form)
-		if (frm.doc.status !== "Pending") frm.set_read_only();
+		if (!frm.is_new() && !PENDING_STATUSES.includes(frm.doc.status)) frm.set_read_only();
 
-		if (frm.is_new() || !is_hr) return;
+		if (frm.is_new()) return;
 
-		if (frm.doc.status === "Pending") {
+		// HR may also review on the Reporting Manager's behalf
+		const is_manager = frappe.session.user === frm.doc.reporting_manager_user || is_hr;
+		if (frm.doc.status === "Pending Manager Review" && is_manager) {
+			frm.add_custom_button(__("Approve"), () => review(frm, "manager_approve"));
+			frm.add_custom_button(__("Reject"), () => review(frm, "manager_reject"));
+		}
+
+		if (!is_hr) return;
+
+		if (frm.doc.status === "Pending HR Review") {
 			frm.add_custom_button(__("Accept"), () => review(frm, "accept"));
 			frm.add_custom_button(__("Reject"), () => review(frm, "reject"));
 		}
@@ -47,8 +57,16 @@ frappe.ui.form.on("Resignation Request", {
 	},
 });
 
+const REVIEW_DIALOGS = {
+	manager_approve: { title: __("Approve Resignation"), action: __("Approve"), remarks: "manager_remarks" },
+	manager_reject: { title: __("Reject Resignation"), action: __("Reject"), remarks: "manager_remarks" },
+	accept: { title: __("Accept Resignation"), action: __("Accept"), remarks: "hr_remarks" },
+	reject: { title: __("Reject Resignation"), action: __("Reject"), remarks: "hr_remarks" },
+};
+
 function review(frm, method) {
-	const fields = [{ fieldname: "hr_remarks", fieldtype: "Small Text", label: __("HR Remarks") }];
+	const dialog = REVIEW_DIALOGS[method];
+	const fields = [{ fieldname: dialog.remarks, fieldtype: "Small Text", label: __("Remarks") }];
 	if (method === "accept") {
 		fields.unshift({
 			fieldname: "relieving_date",
@@ -59,10 +77,5 @@ function review(frm, method) {
 		});
 	}
 
-	frappe.prompt(
-		fields,
-		(values) => frm.call(method, values).then(() => frm.reload_doc()),
-		method === "accept" ? __("Accept Resignation") : __("Reject Resignation"),
-		method === "accept" ? __("Accept") : __("Reject")
-	);
+	frappe.prompt(fields, (values) => frm.call(method, values).then(() => frm.reload_doc()), dialog.title, dialog.action);
 }

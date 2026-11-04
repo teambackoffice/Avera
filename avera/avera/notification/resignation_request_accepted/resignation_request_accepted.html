@@ -1,0 +1,5 @@
+<p>Dear {{ doc.employee_name }},</p>
+<p>Your resignation request has been accepted. Your relieving date is <b>{{ frappe.utils.formatdate(doc.relieving_date) }}</b>.</p>
+{% if doc.hr_remarks %}<p>HR remarks: {{ doc.hr_remarks }}</p>
+{% endif %}<p>HR will contact you about the exit formalities.</p>
+<p><a href="{{ frappe.utils.get_url_to_form(doc.doctype, doc.name) }}">{{ _("Open") }} {{ doc.name }}</a></p>
