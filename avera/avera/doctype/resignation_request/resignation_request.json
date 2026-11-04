@@ -13,11 +13,18 @@
   "company",
   "department",
   "designation",
+  "employee_user",
   "resignation_section",
   "resignation_letter_date",
   "requested_relieving_date",
   "column_break_res",
   "reason_for_leaving",
+  "manager_review_section",
+  "reporting_manager",
+  "reporting_manager_user",
+  "manager_reviewed_by",
+  "column_break_manager",
+  "manager_remarks",
   "hr_review_section",
   "relieving_date",
   "reviewed_by",
@@ -43,14 +50,14 @@
    "read_only": 1
   },
   {
-   "default": "Pending",
+   "default": "Pending Manager Review",
    "fieldname": "status",
    "fieldtype": "Select",
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Status",
    "no_copy": 1,
-   "options": "Pending\nAccepted\nRejected",
+   "options": "Pending Manager Review\nPending HR Review\nAccepted\nRejected",
    "read_only": 1
   },
   {
@@ -82,6 +89,15 @@
    "read_only": 1
   },
   {
+   "fetch_from": "employee.user_id",
+   "fieldname": "employee_user",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Employee User",
+   "options": "User",
+   "read_only": 1
+  },
+  {
    "fieldname": "resignation_section",
    "fieldtype": "Section Break",
    "label": "Resignation"
@@ -110,7 +126,48 @@
    "reqd": 1
   },
   {
-   "depends_on": "eval:doc.status !== \"Pending\"",
+   "depends_on": "eval:doc.reporting_manager",
+   "fieldname": "manager_review_section",
+   "fieldtype": "Section Break",
+   "label": "Reporting Manager Review"
+  },
+  {
+   "fetch_from": "employee.reports_to",
+   "fieldname": "reporting_manager",
+   "fieldtype": "Link",
+   "label": "Reporting Manager",
+   "options": "Employee",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reporting_manager_user",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Reporting Manager User",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "manager_reviewed_by",
+   "fieldtype": "Link",
+   "label": "Reviewed By",
+   "no_copy": 1,
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_manager",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "manager_remarks",
+   "fieldtype": "Small Text",
+   "label": "Manager Remarks",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:[\"Accepted\", \"Rejected\"].includes(doc.status) && doc.reviewed_by",
    "fieldname": "hr_review_section",
    "fieldtype": "Section Break",
    "label": "HR Review"
@@ -144,7 +201,7 @@
  ],
  "grid_page_length": 50,
  "links": [],
- "modified": "2026-11-03 10:00:00.000000",
+ "modified": "2026-11-04 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Avera",
  "name": "Resignation Request",
@@ -209,7 +266,11 @@
  "states": [
   {
    "color": "Orange",
-   "title": "Pending"
+   "title": "Pending Manager Review"
+  },
+  {
+   "color": "Blue",
+   "title": "Pending HR Review"
   },
   {
    "color": "Green",

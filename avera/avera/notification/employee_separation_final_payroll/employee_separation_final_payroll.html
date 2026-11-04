@@ -1,0 +1,7 @@
+<p>HR has completed the Employee Separation of <b>{{ doc.employee }}: {{ doc.employee_name }}</b>.</p>
+<p>Please process the final payroll: the final Salary Slip, approved Leave Encashment and Gratuity.</p>
+<table>
+	<tr><td>Relieving Date</td><td><b>{{ frappe.utils.formatdate(frappe.db.get_value("Employee", doc.employee, "relieving_date")) }}</b></td></tr>
+	<tr><td>Department</td><td><b>{{ doc.department or "" }}</b></td></tr>
+</table>
+<p><a href="{{ frappe.utils.get_url_to_form(doc.doctype, doc.name) }}">{{ _("Open") }} {{ doc.name }}</a></p>

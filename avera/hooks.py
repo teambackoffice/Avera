@@ -215,10 +215,12 @@ doc_events = {
     },
     "Salary Slip": {
         "validate": [
+            "avera.payroll.employee_exit.set_final_salary_slip",
             "avera.payroll.unpaid_leave.apply_unpaid_leave_deduction",
             "avera.payroll.sick_leave.apply_sick_leave_deduction",
             "avera.payroll.wage_protection.enforce_deduction_cap",  # must run last
-        ]
+        ],
+        "before_submit": "avera.payroll.employee_exit.validate_employee_separation_submitted",
     },
     "Purchase Receipt": {
         "before_validate": [
