@@ -6,6 +6,9 @@ from frappe.utils import add_days, cint, getdate, today
 # warranty period the Delivery Note's customer Warranty also uses (avera.api.warranty)
 SALES_WARRANTY_ITEM_FIELD = "custom_is_warranty_item_sales"
 SALES_WARRANTY_DAYS_FIELD = "custom_warranty_period_purchase_days"
+# and the supplier's, which the Purchase Receipt's Warranty uses (the field names are swapped on Item)
+SUPPLIER_WARRANTY_ITEM_FIELD = "custom_is_warranty_item_purchase"
+SUPPLIER_WARRANTY_DAYS_FIELD = "custom_warranty_period_sales_days"
 
 
 def setup_issue_website_fields():
@@ -165,37 +168,47 @@ def set_quality_checks(doc, method=None):
 
 
 def validate_issue_warranty(doc, method=None):
-    """Check Avera and supplier warranty status for SUP-08."""
+    """doc_events hook: Issue -> validate (SUP-08)
 
-    # If either date is missing, warranty status cannot be checked
-    # (check before getdate: getdate of an empty value is today)
-    if not doc.get("custom_avera_warranty_expiry_date") or not doc.get("custom_supplier_warranty_expiry_date"):
+    Supplier Warranty Expiry Date of the Product ID (serial no): its Purchase Receipt's date plus the
+    item's supplier warranty days. Status as on the Issue's opening date; a potential financial loss
+    when Avera's warranty still covers the product but the supplier's does not.
+    """
+    applicable, supplier_expiry = get_supplier_warranty_expiry(doc)
+    doc.custom_supplier_warranty_expiry_date = supplier_expiry
+    doc.custom_potential_financial_loss = 0
+
+    if not applicable:
+        doc.custom_supplier_warranty_status = "Not Applicable"
+        return
+    if not supplier_expiry:
         doc.custom_supplier_warranty_status = "Not Checked"
-        doc.custom_potential_financial_loss = 0
         return
 
-    avera_expiry = getdate(doc.custom_avera_warranty_expiry_date)
-    supplier_expiry = getdate(doc.custom_supplier_warranty_expiry_date)
+    issue_date = getdate(doc.opening_date or today())
+    supplier_valid = getdate(supplier_expiry) >= issue_date
+    doc.custom_supplier_warranty_status = "Valid" if supplier_valid else "Expired"
 
-    today_date = getdate(today())
-
-    # Avera warranty is still valid,
-    # but supplier warranty has expired
-    if avera_expiry >= today_date and supplier_expiry < today_date:
-        doc.custom_supplier_warranty_status = "Expired"
+    avera_expiry = doc.get("custom_avera_warranty_expiry_date")
+    if avera_expiry and getdate(avera_expiry) >= issue_date and not supplier_valid:
         doc.custom_potential_financial_loss = 1
 
-    # Both warranties are still valid
-    elif avera_expiry >= today_date and supplier_expiry >= today_date:
-        doc.custom_supplier_warranty_status = "Valid"
-        doc.custom_potential_financial_loss = 0
 
-    # Both warranties have expired
-    elif avera_expiry < today_date and supplier_expiry < today_date:
-        doc.custom_supplier_warranty_status = "Expired"
-        doc.custom_potential_financial_loss = 0
+def get_supplier_warranty_expiry(doc):
+    """(applicable, expiry date) of the supplier warranty for the Issue's Product ID; no expiry when
+    the serial no or the Purchase Receipt it came in on is not known."""
+    serial = doc.get("custom_product_id") and frappe.db.get_value(
+        "Serial No", doc.custom_product_id.strip(), ["item_code", "reference_doctype", "reference_name", "posting_date"],
+        as_dict=True,
+    )
+    if not serial or serial.reference_doctype != "Purchase Receipt":
+        return True, None
 
-    # Avera warranty expired, but supplier warranty is still valid
-    else:
-        doc.custom_supplier_warranty_status = "Valid"
-        doc.custom_potential_financial_loss = 0
+    is_warranty_item, days = frappe.get_cached_value(
+        "Item", serial.item_code, [SUPPLIER_WARRANTY_ITEM_FIELD, SUPPLIER_WARRANTY_DAYS_FIELD]
+    )
+    if not is_warranty_item or not cint(days):
+        return False, None
+
+    received_on = frappe.db.get_value("Purchase Receipt", serial.reference_name, "posting_date") or serial.posting_date
+    return True, getdate(add_days(received_on, cint(days)))
