@@ -1,5 +1,19 @@
 frappe.ui.form.on("Issue", {
+    setup(frm) {
+        // the customer's submitted invoices (avera.support.issue.set_invoice_warranty)
+        frm.set_query("custom_invoice_id", () => ({
+            filters: Object.assign({ docstatus: 1 }, frm.doc.customer ? { customer: frm.doc.customer } : {}),
+        }));
+    },
+
     refresh(frm) {
+        // parameters come from the Quality Check Template; only Passed and Remarks are filled in
+        const grid = frm.fields_dict.custom_quality_checks && frm.fields_dict.custom_quality_checks.grid;
+        if (grid) {
+            grid.cannot_add_rows = true;
+            grid.cannot_delete_rows = true;
+        }
+
         if (frm.is_new() || frm.doc.status === "Closed") return;
         frm.add_custom_button(
             __("Warranty Claim"),
@@ -10,5 +24,21 @@ frappe.ui.form.on("Issue", {
                 }),
             __("Create")
         );
+    },
+
+    custom_quality_check_template(frm) {
+        frm.clear_table("custom_quality_checks");
+        if (!frm.doc.custom_quality_check_template) {
+            frm.refresh_field("custom_quality_checks");
+            return;
+        }
+        frappe
+            .xcall("avera.support.issue.get_quality_check_parameters", {
+                template: frm.doc.custom_quality_check_template,
+            })
+            .then((rows) => {
+                rows.forEach((row) => frm.add_child("custom_quality_checks", row));
+                frm.refresh_field("custom_quality_checks");
+            });
     },
 });

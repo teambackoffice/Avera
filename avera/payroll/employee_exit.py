@@ -7,7 +7,7 @@ relieving date, so the final payroll picks each one up exactly once. End of Serv
 import frappe
 from frappe import _
 from frappe.desk.form.assign_to import add as assign_to
-from frappe.utils import get_link_to_form
+from frappe.utils import get_link_to_form, getdate
 from frappe.utils.user import get_users_with_role
 
 from hrms.payroll.doctype.salary_structure_assignment.salary_structure_assignment import (
@@ -15,6 +15,9 @@ from hrms.payroll.doctype.salary_structure_assignment.salary_structure_assignmen
 )
 
 FINANCE_ROLE = "Accounts Manager"
+FINAL_SLIP_FIELD = "custom_is_final_salary_slip"
+SEPARATION_TYPE_FIELD = "custom_separation_type"
+SEPARATION_TYPES = ("Resignation", "Termination", "Deceased")
 
 
 def create_leave_encashments(doc, method=None):
@@ -140,3 +143,85 @@ def assign_to_finance(doc):
 			),
 		}
 	)
+
+
+def set_final_salary_slip(doc, method=None):
+	"""doc_events hook: Salary Slip -> validate
+
+	The slip whose period holds the employee's relieving date is their final one; HR is emailed when it
+	is submitted (Notification "Final Salary Slip Submitted").
+	"""
+	relieving_date = frappe.db.get_value("Employee", doc.employee, "relieving_date")
+	doc.set(
+		FINAL_SLIP_FIELD,
+		int(bool(relieving_date) and getdate(doc.start_date) <= getdate(relieving_date) <= getdate(doc.end_date)),
+	)
+
+
+def validate_employee_separation_submitted(doc, method=None):
+	"""doc_events hook: Salary Slip -> before_submit
+
+	Final payroll comes after HR has completed the exit: the Employee Separation must be submitted first.
+	"""
+	if not doc.get(FINAL_SLIP_FIELD):
+		return
+	if not frappe.db.exists("Employee Separation", {"employee": doc.employee, "docstatus": 1}):
+		frappe.throw(
+			_("Submit the Employee Separation of {0} before submitting their final Salary Slip.").format(
+				frappe.bold(doc.employee_name or doc.employee)
+			),
+			title=_("Employee Separation Pending"),
+		)
+
+
+def get_separation_type(employee):
+	"""Separation Type of the employee's latest submitted Employee Separation."""
+	separations = frappe.get_all(
+		"Employee Separation",
+		filters={"employee": employee, "docstatus": 1},
+		fields=[SEPARATION_TYPE_FIELD],
+		order_by="creation desc",
+		limit=1,
+	)
+	return separations[0].get(SEPARATION_TYPE_FIELD) if separations else None
+
+
+def validate_separation_for_gratuity(doc, method=None):
+	"""doc_events hook: Gratuity -> before_submit
+
+	Submitting the Gratuity closes the employee's exit, so the Employee Separation must be submitted
+	with its Separation Type first.
+	"""
+	if not get_separation_type(doc.employee):
+		frappe.throw(
+			_("Submit the Employee Separation of {0}, with its Separation Type, before submitting the Gratuity.").format(
+				frappe.bold(doc.employee_name or doc.employee)
+			),
+			title=_("Employee Separation Pending"),
+		)
+
+
+def set_employee_left(doc, method=None):
+	"""doc_events hook: Gratuity -> on_submit
+
+	The employee has left: Status "Left" (the status ERPNext and HRMS treat as exited) and the
+	Separation Type (Resignation / Termination / Deceased) from the Employee Separation.
+	"""
+	employee = frappe.get_doc("Employee", doc.employee)
+	employee.status = "Left"
+	employee.set(SEPARATION_TYPE_FIELD, get_separation_type(doc.employee))
+	employee.flags.ignore_permissions = True
+	employee.save()
+
+
+def reset_employee_left(doc, method=None):
+	"""doc_events hook: Gratuity -> on_cancel: the exit is reopened."""
+	if frappe.db.exists("Gratuity", {"employee": doc.employee, "docstatus": 1, "name": ("!=", doc.name)}):
+		return
+	employee = frappe.get_doc("Employee", doc.employee)
+	if employee.status != "Left":
+		return
+	employee.status = "Active"
+	employee.set(SEPARATION_TYPE_FIELD, None)
+	employee.flags.ignore_permissions = True
+	employee.save()

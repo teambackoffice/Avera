@@ -1,6 +1,14 @@
 import frappe
+from frappe import _
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
-from frappe.utils import getdate, today
+from frappe.utils import add_days, cint, getdate, today
+
+# warranty period the Delivery Note's customer Warranty also uses (avera.api.warranty)
+SALES_WARRANTY_ITEM_FIELD = "custom_is_warranty_item_sales"
+SALES_WARRANTY_DAYS_FIELD = "custom_warranty_period_purchase_days"
+# and the supplier's, which the Purchase Receipt's Warranty uses (the field names are swapped on Item)
+SUPPLIER_WARRANTY_ITEM_FIELD = "custom_is_warranty_item_purchase"
+SUPPLIER_WARRANTY_DAYS_FIELD = "custom_warranty_period_sales_days"
 
 
 def setup_issue_website_fields():
@@ -69,42 +77,138 @@ def send_ticket_acknowledgement(doc, method=None):
     )
 
 
-def validate_issue_warranty(doc, method=None):
-    """Check Avera and supplier warranty status for SUP-08."""
+def set_invoice_warranty(doc, method=None):
+    """doc_events hook: Issue -> validate
 
-    avera_expiry = getdate(
-        doc.get("custom_avera_warranty_expiry_date")
-    )
-
-    supplier_expiry = getdate(
-        doc.get("custom_supplier_warranty_expiry_date")
-    )
-
-    # If either date is missing, warranty status cannot be checked
-    if not avera_expiry or not supplier_expiry:
-        doc.custom_supplier_warranty_status = "Not Checked"
-        doc.custom_potential_financial_loss = 0
+    The Avera warranty runs from the Invoice's Posting Date for the item's warranty period; the Issue
+    is within warranty when it was opened on or before that expiry.
+    """
+    if not doc.get("custom_invoice_id"):
+        doc.custom_invoice_date = None
+        doc.custom_warranty_status = None
         return
 
-    today_date = getdate(today())
+    invoice = frappe.db.get_value(
+        "Sales Invoice", doc.custom_invoice_id, ["posting_date", "customer", "docstatus"], as_dict=True
+    )
+    if invoice.docstatus != 1:
+        frappe.throw(_("Invoice {0} is not submitted.").format(frappe.bold(doc.custom_invoice_id)))
+    if doc.customer and invoice.customer != doc.customer:
+        frappe.throw(
+            _("Invoice {0} belongs to {1}, not to this Issue's customer.").format(
+                frappe.bold(doc.custom_invoice_id), frappe.bold(invoice.customer)
+            )
+        )
 
-    # Avera warranty is still valid,
-    # but supplier warranty has expired
-    if avera_expiry >= today_date and supplier_expiry < today_date:
-        doc.custom_supplier_warranty_status = "Expired"
+    doc.custom_invoice_date = invoice.posting_date
+    period_days = get_warranty_period_days(doc)
+    if not period_days:
+        # no warranty item on the invoice: validity cannot be checked
+        doc.custom_warranty_status = None
+        return
+
+    expiry = getdate(add_days(invoice.posting_date, period_days))
+    doc.custom_avera_warranty_expiry_date = expiry
+    doc.custom_warranty_status = (
+        "Within Warranty" if getdate(doc.opening_date or today()) <= expiry else "Out of Warranty"
+    )
+
+
+def get_warranty_period_days(doc):
+    """Warranty days of the Issue's product on its invoice: the Product ID's item, else the first
+    warranty item on the invoice."""
+    items = frappe.get_all(
+        "Sales Invoice Item", filters={"parent": doc.custom_invoice_id}, pluck="item_code", order_by="idx"
+    )
+    serial_item = doc.get("custom_product_id") and frappe.db.get_value(
+        "Serial No", doc.custom_product_id, "item_code"
+    )
+    if serial_item in items:
+        items = [serial_item]
+
+    for item_code in items:
+        is_warranty_item, days = frappe.get_cached_value(
+            "Item", item_code, [SALES_WARRANTY_ITEM_FIELD, SALES_WARRANTY_DAYS_FIELD]
+        )
+        if is_warranty_item and cint(days):
+            return cint(days)
+    return 0
+
+
+@frappe.whitelist()
+def get_quality_check_parameters(template: str) -> list[dict]:
+    """Rows for the Issue's Quality Check table from a Quality Inspection Template."""
+    rows = []
+    for param in frappe.get_all(
+        "Item Quality Inspection Parameter",
+        filters={"parent": template, "parenttype": "Quality Inspection Template"},
+        fields=["specification", "value", "numeric", "min_value", "max_value", "formula_based_criteria", "acceptance_formula"],
+        order_by="idx",
+    ):
+        if param.formula_based_criteria:
+            criteria = param.acceptance_formula
+        elif param.numeric:
+            criteria = f"{param.min_value} - {param.max_value}"
+        else:
+            criteria = param.value
+        rows.append({"specification": param.specification, "acceptance_criteria": criteria, "passed": 0})
+    return rows
+
+
+def set_quality_checks(doc, method=None):
+    """doc_events hook: Issue -> validate: the parameters follow the chosen Quality Check Template."""
+    template = doc.get("custom_quality_check_template")
+    if not template:
+        doc.set("custom_quality_checks", [])
+        return
+    # keep the Passed ticks unless the template was changed on a saved Issue (the form refills it itself)
+    if doc.get("custom_quality_checks") and (doc.is_new() or not doc.has_value_changed("custom_quality_check_template")):
+        return
+    doc.set("custom_quality_checks", get_quality_check_parameters(template))
+
+
+def validate_issue_warranty(doc, method=None):
+    """doc_events hook: Issue -> validate (SUP-08)
+
+    Supplier Warranty Expiry Date of the Product ID (serial no): its Purchase Receipt's date plus the
+    item's supplier warranty days. Status as on the Issue's opening date; a potential financial loss
+    when Avera's warranty still covers the product but the supplier's does not.
+    """
+    applicable, supplier_expiry = get_supplier_warranty_expiry(doc)
+    doc.custom_supplier_warranty_expiry_date = supplier_expiry
+    doc.custom_potential_financial_loss = 0
+
+    if not applicable:
+        doc.custom_supplier_warranty_status = "Not Applicable"
+        return
+    if not supplier_expiry:
+        doc.custom_supplier_warranty_status = "Not Checked"
+        return
+
+    issue_date = getdate(doc.opening_date or today())
+    supplier_valid = getdate(supplier_expiry) >= issue_date
+    doc.custom_supplier_warranty_status = "Valid" if supplier_valid else "Expired"
+
+    avera_expiry = doc.get("custom_avera_warranty_expiry_date")
+    if avera_expiry and getdate(avera_expiry) >= issue_date and not supplier_valid:
         doc.custom_potential_financial_loss = 1
 
-    # Both warranties are still valid
-    elif avera_expiry >= today_date and supplier_expiry >= today_date:
-        doc.custom_supplier_warranty_status = "Valid"
-        doc.custom_potential_financial_loss = 0
 
-    # Both warranties have expired
-    elif avera_expiry < today_date and supplier_expiry < today_date:
-        doc.custom_supplier_warranty_status = "Expired"
-        doc.custom_potential_financial_loss = 0
+def get_supplier_warranty_expiry(doc):
+    """(applicable, expiry date) of the supplier warranty for the Issue's Product ID; no expiry when
+    the serial no or the Purchase Receipt it came in on is not known."""
+    serial = doc.get("custom_product_id") and frappe.db.get_value(
+        "Serial No", doc.custom_product_id.strip(), ["item_code", "reference_doctype", "reference_name", "posting_date"],
+        as_dict=True,
+    )
+    if not serial or serial.reference_doctype != "Purchase Receipt":
+        return True, None
 
-    # Avera warranty expired, but supplier warranty is still valid
-    else:
-        doc.custom_supplier_warranty_status = "Valid"
-        doc.custom_potential_financial_loss = 0
+    is_warranty_item, days = frappe.get_cached_value(
+        "Item", serial.item_code, [SUPPLIER_WARRANTY_ITEM_FIELD, SUPPLIER_WARRANTY_DAYS_FIELD]
+    )
+    if not is_warranty_item or not cint(days):
+        return False, None
+
+    received_on = frappe.db.get_value("Purchase Receipt", serial.reference_name, "posting_date") or serial.posting_date
+    return True, getdate(add_days(received_on, cint(days)))

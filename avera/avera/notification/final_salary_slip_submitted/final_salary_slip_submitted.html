@@ -1,0 +1,7 @@
+<p>The final Salary Slip of <b>{{ doc.employee }}: {{ doc.employee_name }}</b> has been submitted.</p>
+<table>
+	<tr><td>Period</td><td><b>{{ frappe.utils.formatdate(doc.start_date) }} to {{ frappe.utils.formatdate(doc.end_date) }}</b></td></tr>
+	<tr><td>Gross Pay</td><td><b>{{ frappe.utils.fmt_money(doc.gross_pay, currency=doc.currency) }}</b></td></tr>
+	<tr><td>Net Pay</td><td><b>{{ frappe.utils.fmt_money(doc.net_pay, currency=doc.currency) }}</b></td></tr>
+</table>
+<p><a href="{{ frappe.utils.get_url_to_form(doc.doctype, doc.name) }}">{{ _("Open") }} {{ doc.name }}</a></p>
