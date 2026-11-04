@@ -7,6 +7,9 @@ from frappe.utils import bold, cint, flt, getdate, nowdate
 
 BELOW_MARGIN_FIELD = "custom_below_margin"
 MARGIN_APPROVED_FIELD = "custom_margin_discount_approved"
+# documents that may go below the margin price once this role approves the discount
+# (avera.patches.sales_invoice_margin_approval, avera.patches.quotation_margin_approval)
+MARGIN_APPROVERS = {"Quotation": "Sales Manager", "Sales Invoice": "Accounts Manager"}
 
 
 def get_margin_price_list():
@@ -127,8 +130,8 @@ def keep_manual_rate_above_margin(doc, typed_rates):
     On save ERPNext re-applies every Pricing Rule on the row and resets the rate, so the Item's margin
     rule would force it back to exactly Price List Rate + margin. For rows whose typed rate (taken
     before ERPNext ran, see avera.overrides.selling_margin) is higher, detach only that rule and put the
-    typed rate back. On a Sales Invoice a lower (discounted) rate is kept too; it then needs the
-    Accounts Manager's approval (see validate_selling_margin). Elsewhere lower rates are rejected.
+    typed rate back. On a Quotation or Sales Invoice a lower (discounted) rate is kept too; it then needs
+    approval (see validate_selling_margin). Elsewhere lower rates are rejected unless approved on the Quotation.
     """
     from erpnext.accounts.doctype.pricing_rule.utils import get_applied_pricing_rules
 
@@ -148,7 +151,8 @@ def keep_manual_rate_above_margin(doc, typed_rates):
         )
     }
 
-    keep_lower = doc.doctype == "Sales Invoice"
+    keep_lower = doc.doctype in MARGIN_APPROVERS
+    approved_rates = {} if keep_lower else get_quotation_approved_rates(doc)
     for row in doc.get("items"):
         rules = get_applied_pricing_rules(row.get("pricing_rules"))
         margin_rule = next((r for r in rules if r in margin_rules and margin_rules[r].name == row.item_code), None)
@@ -165,7 +169,10 @@ def keep_manual_rate_above_margin(doc, typed_rates):
             precision,
         )
         typed_rate = flt(typed_rate, precision)
-        if typed_rate == margin_rate or (typed_rate < margin_rate and not keep_lower):
+        approved_rate = approved_rates.get(id(row))
+        # a Sales Order / Delivery Note keeps the discount approved on its Quotation
+        approved = approved_rate is not None and typed_rate >= flt(approved_rate, precision)
+        if typed_rate == margin_rate or (typed_rate < margin_rate and not (keep_lower or approved)):
             continue
         if typed_rate == flt(row.price_list_rate, precision) and not flt(row.discount_percentage):
             # a row added without a rate (API, mapping) holds the plain price list rate until the margin applies
@@ -194,10 +201,11 @@ def keep_manual_rate_above_margin(doc, typed_rates):
 def validate_selling_margin(doc, method=None):
     """Selling rate must not be below the buying Item Price plus the Item's Margin Percentage.
 
-    A Sales Invoice may go below it (a discount for the customer): it is flagged Below Margin Price and
-    then needs the Accounts Manager's approval before it can be submitted.
+    A Quotation or Sales Invoice may go below it (a discount for the customer): it is flagged Below Margin
+    Price and then needs the Sales Manager's / Accounts Manager's approval before it can be submitted.
+    A Sales Order or Delivery Note may keep a rate approved on its Quotation.
     """
-    approval = doc.doctype == "Sales Invoice" and doc.meta.has_field(BELOW_MARGIN_FIELD)
+    approval = doc.doctype in MARGIN_APPROVERS and doc.meta.has_field(BELOW_MARGIN_FIELD)
     if approval:
         doc.set(BELOW_MARGIN_FIELD, 0)
 
@@ -220,6 +228,7 @@ def validate_selling_margin(doc, method=None):
 
     # an invoice's additional discount lowers each row's net rate; inclusive taxes do too, so then use the rate
     use_net_rate = approval and not any(tax.get("included_in_print_rate") for tax in doc.get("taxes") or [])
+    approved_rates = {} if approval else get_quotation_approved_rates(doc)
     below_margin = []
     for row in doc.get("items"):
         item = items.get(row.item_code)
@@ -235,6 +244,10 @@ def validate_selling_margin(doc, method=None):
         precision = row.precision("rate")
         minimum_rate = flt(get_minimum_rate(item_price, margin, row.conversion_factor, doc.conversion_rate), precision)
         rate = flt(row.net_rate if use_net_rate else row.rate, precision)
+        approved_rate = approved_rates.get(id(row))
+        if approved_rate is not None and rate >= flt(approved_rate, precision):
+            # the discount was approved on the Quotation and is carried forward
+            continue
         if rate < minimum_rate:
             below_margin.append(
                 _(
@@ -259,19 +272,61 @@ def validate_selling_margin(doc, method=None):
         frappe.msgprint(
             "<br>".join(below_margin)
             + "<br><br>"
-            + _("This discount needs the Accounts Manager's approval before the invoice can be submitted."),
+            + _("This discount needs the {0}'s approval before the {1} can be submitted.").format(
+                _(MARGIN_APPROVERS[doc.doctype]), _(doc.doctype)
+            ),
             title=_("Below Margin Price"),
             indicator="orange",
         )
 
 
 def validate_margin_discount_approved(doc, method=None):
-    """doc_events hook: Sales Invoice -> before_submit"""
+    """doc_events hook: Quotation, Sales Invoice -> before_submit"""
     if doc.get(BELOW_MARGIN_FIELD) and not doc.get(MARGIN_APPROVED_FIELD):
         frappe.throw(
-            _("Rates on this invoice are below the margin price. The Accounts Manager must approve the discount first."),
+            _("Rates on this {0} are below the margin price. The {1} must approve the discount first.").format(
+                _(doc.doctype), _(MARGIN_APPROVERS[doc.doctype])
+            ),
             title=_("Discount Approval Required"),
         )
+
+
+def get_quotation_approved_rates(doc):
+    """Sales Order / Delivery Note rows made from a Quotation whose below-margin discount was approved:
+    id(row) -> the rate approved on the Quotation row."""
+    quotation_items = {}
+    if doc.doctype == "Sales Order":
+        quotation_items = {id(row): row.quotation_item for row in doc.get("items") if row.get("quotation_item")}
+    elif doc.doctype == "Delivery Note":
+        so_details = {id(row): row.so_detail for row in doc.get("items") if row.get("so_detail")}
+        if so_details:
+            so_quotation_items = dict(
+                frappe.get_all(
+                    "Sales Order Item",
+                    filters={"name": ("in", list(set(so_details.values()))), "quotation_item": ("is", "set")},
+                    fields=["name", "quotation_item"],
+                    as_list=True,
+                )
+            )
+            quotation_items = {
+                row: so_quotation_items[so_detail] for row, so_detail in so_details.items() if so_detail in so_quotation_items
+            }
+    if not quotation_items:
+        return {}
+
+    quotation_item = frappe.qb.DocType("Quotation Item")
+    quotation = frappe.qb.DocType("Quotation")
+    approved = dict(
+        frappe.qb.from_(quotation_item)
+        .join(quotation)
+        .on(quotation.name == quotation_item.parent)
+        .select(quotation_item.name, quotation_item.rate)
+        .where(quotation_item.name.isin(list(set(quotation_items.values()))))
+        .where(quotation.docstatus == 1)
+        .where(quotation[MARGIN_APPROVED_FIELD] == 1)
+        .run()
+    )
+    return {row: approved[item] for row, item in quotation_items.items() if item in approved}
 
 
 def sync_margin_pricing_rules(item_codes):
