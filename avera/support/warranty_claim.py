@@ -457,7 +457,8 @@ def issue_replacement(warranty_claim, warehouse=None, serial_no=None, batch_no=N
 
 @frappe.whitelist()
 def replace_product(warranty_claim):
-	"""Move the defective unit into the damaged warehouse and deliver the same item from the store."""
+	"""Deliver the same item from the store against a free Sales Order. The defective unit's stock
+	movement is not made here (it has its own flow)."""
 	claim = frappe.get_doc("Warranty Claim", warranty_claim)
 	claim.check_permission("write")
 
@@ -467,8 +468,11 @@ def replace_product(warranty_claim):
 	if not claim.custom_store_warehouse:
 		frappe.throw(_("Set the Replacement From Warehouse first."))
 
-	se = _receive_damaged_item(claim)
-	claim.custom_damaged_stock_entry = se.name
+	if not claim.item_code:
+		frappe.throw(_("Set the Serial No or Item Code of the defective product first."))
+	if claim.warranty_amc_status != "Under Warranty":
+		frappe.throw(_("This product is not under warranty. Reject the claim instead."), title=_("Out of Warranty"))
+
 	claim.status = "Inspecting"
 	serial_no, batch_no = _pick_replacement(claim.item_code, claim.custom_store_warehouse)
 	return _make_replacement_delivery_note(claim, claim.custom_store_warehouse, serial_no, batch_no)

@@ -48,8 +48,8 @@ function avera_wc_ask_replacement(frm) {
         secondary_action: () => answer(false),
     });
     dialog.$body.append(
-        `<p>${__("Move the defective item to {0}? A replacement Delivery Note for the same item is then created from {1}.", [
-            `<b>${doc.custom_damaged_warehouse || __("the damaged warehouse")}</b>`,
+        `<p>${__("Create a replacement Sales Order and Delivery Note for {0} from {1}?", [
+            `<b>${doc.item_name || doc.item_code}</b>`,
             `<b>${doc.custom_store_warehouse || __("the store")}</b>`,
         ])}</p>`
     );
@@ -100,7 +100,7 @@ function avera_wc_add_actions(frm, qc) {
     if (["Open", "Work In Progress"].includes(status)) {
         if (doc.warranty_amc_status === "Under Warranty") {
             frm.dashboard.set_headline_alert(
-                __("Save the claim to move the defective item to the damaged warehouse and issue the replacement."),
+                __("Save the claim to create the replacement Sales Order and Delivery Note."),
                 "blue"
             );
         } else {
