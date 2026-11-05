@@ -1,8 +1,13 @@
 frappe.ui.form.on("Issue", {
     setup(frm) {
-        // the customer's submitted invoices (avera.support.issue.set_invoice_warranty)
+        // the customer's submitted invoices that sold this product (avera.support.issue.set_invoice_warranty)
         frm.set_query("custom_invoice_id", () => ({
-            filters: Object.assign({ docstatus: 1 }, frm.doc.customer ? { customer: frm.doc.customer } : {}),
+            query: "avera.support.issue.invoice_query",
+            filters: {
+                customer: frm.doc.customer,
+                product_id: frm.doc.custom_product_id,
+                product: frm.doc.custom_product,
+            },
         }));
     },
 

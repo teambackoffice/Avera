@@ -138,6 +138,43 @@ def get_warranty_period_days(doc):
     return 0
 
 
+def get_product_item_codes(product_id=None, product=None):
+    """Items the Issue's product can be: the Product ID's (serial no) item, else the Item named as the Product."""
+    serial_item = product_id and frappe.db.get_value("Serial No", product_id.strip(), "item_code")
+    if serial_item:
+        return [serial_item]
+    if not product:
+        return []
+    return frappe.get_all(
+        "Item", or_filters={"name": product.strip(), "item_name": product.strip()}, pluck="name"
+    )
+
+
+@frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
+def invoice_query(doctype, txt, searchfield, start, page_len, filters):
+    """Invoice ID picker of the Issue: the customer's submitted Sales Invoices that sold the Issue's product."""
+    filters = frappe._dict(filters or {})
+    conditions = [["docstatus", "=", 1]]
+    if filters.get("customer"):
+        conditions.append(["customer", "=", filters.customer])
+    item_codes = get_product_item_codes(filters.get("product_id"), filters.get("product"))
+    if item_codes:
+        conditions.append(["Sales Invoice Item", "item_code", "in", item_codes])
+    if txt:
+        conditions.append(["name", "like", f"%{txt}%"])
+    return frappe.get_list(
+        "Sales Invoice",
+        filters=conditions,
+        fields=["name", "customer", "posting_date"],
+        order_by="posting_date desc, name desc",
+        limit_start=start,
+        limit_page_length=page_len,
+        distinct=True,
+        as_list=True,
+    )
+
+
 @frappe.whitelist()
 def get_quality_check_parameters(template: str) -> list[dict]:
     """Rows for the Issue's Quality Check table from a Quality Inspection Template."""
