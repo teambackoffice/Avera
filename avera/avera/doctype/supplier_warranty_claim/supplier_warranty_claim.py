@@ -215,8 +215,19 @@ def get_damaged_units(supplier, company, damaged_warehouse=None, posting_date=No
 			if key not in by_item or getdate(row.warranty_expiry_date or "1900-01-01") > getdate(by_item[key].warranty_expiry_date or "1900-01-01"):
 				by_item[key] = row
 
+	def item_warranty(item_code, batch_no=None):
+		return by_item.get((item_code, batch_no or "")) or by_item.get((item_code, ""))
+
+	# a serial with no warranty of its own takes the supplier's warranty on its batch / item
+	# (warranties made from a Purchase Receipt can carry only the batch, not the serials)
 	units = [
-		frappe._dict(item_code=d.item_code, serial_no=d.name, batch_no=d.batch_no, qty=1, warranty=by_serial.get(d.name))
+		frappe._dict(
+			item_code=d.item_code,
+			serial_no=d.name,
+			batch_no=d.batch_no,
+			qty=1,
+			warranty=by_serial.get(d.name) or item_warranty(d.item_code, d.batch_no),
+		)
 		for d in frappe.get_all(
 			"Serial No",
 			filters={"warehouse": warehouse, "status": "Active"},
@@ -236,7 +247,7 @@ def get_damaged_units(supplier, company, damaged_warehouse=None, posting_date=No
 			else [(None, bin.actual_qty)]
 		)
 		for batch_no, qty in lots:
-			warranty = by_item.get((bin.item_code, batch_no or "")) or by_item.get((bin.item_code, ""))
+			warranty = item_warranty(bin.item_code, batch_no)
 			units.append(frappe._dict(item_code=bin.item_code, serial_no=None, batch_no=batch_no, qty=flt(qty), warranty=warranty))
 
 	rates = dict(
