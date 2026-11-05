@@ -1,7 +1,7 @@
 """Employee Exit: settlement amounts that reach the final Salary Slip.
 
 Leave Encashment and Gratuity both pay through an Additional Salary dated on or before the
-relieving date, so the final payroll picks each one up exactly once. End of Service is separate.
+relieving date, so the final payroll picks each one up exactly once.
 """
 
 import frappe

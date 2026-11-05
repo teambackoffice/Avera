@@ -26,7 +26,7 @@ class ResignationRequest(Document):
 	in avera/avera/notification, sent on the methods run by notify()).
 
 	Accepting copies the dates and reason to the Employee's Exit tab; HR then creates the
-	Employee Separation. Separate from End of Service, which is not part of this flow.
+	Employee Separation.
 	"""
 
 	def validate(self):

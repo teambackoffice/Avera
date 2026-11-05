@@ -64,6 +64,7 @@ doctype_js = {
     "Issue": "public/js/issue.js",
     "Warranty Claim": "public/js/warranty_claim.js",
     "Holiday List": "public/js/holiday_list.js",
+    "Salary Structure Assignment": "public/js/salary_structure_assignment.js",
     "Request for Quotation": "public/js/request_for_quotation.js",
     "Supplier Quotation": "public/js/supplier_quotation.js",
 }
@@ -227,6 +228,9 @@ doc_events = {
             "avera.overrides.leave_application.validate_allocated_lwp_balance",
             "avera.overrides.leave_application.validate_applicable_after_months",
         ]
+    },
+    "Salary Structure Assignment": {
+        "before_validate": "avera.payroll.payroll_payable.set_payroll_payable_account",
     },
     "Salary Slip": {
         "validate": [
