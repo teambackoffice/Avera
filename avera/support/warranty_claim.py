@@ -10,7 +10,7 @@ from frappe import _
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 from frappe.model.mapper import get_mapped_doc
-from frappe.utils import formatdate, get_link_to_form, getdate, now_datetime, nowdate, strip_html
+from frappe.utils import formatdate, get_link_to_form, getdate, now_datetime, nowdate, nowtime, strip_html
 
 from avera.api.default_warehouse import get_default_source_warehouse
 
@@ -115,10 +115,19 @@ def make_warranty_claim(source_name, target_doc=None):
 # ---------------------------------------------------------------- warranty details (before_validate)
 
 
+@frappe.whitelist()
+def get_default_warehouses(company: str) -> dict:
+	"""Damaged Warehouse and Replacement From Warehouse a new claim starts with."""
+	return {
+		"custom_damaged_warehouse": _get_damaged_warehouse(company),
+		"custom_store_warehouse": get_default_source_warehouse(company),
+	}
+
+
 def set_warranty_details(doc, method=None):
 	if doc.company:
-		doc.custom_damaged_warehouse = doc.custom_damaged_warehouse or _get_damaged_warehouse(doc.company)
-		doc.custom_store_warehouse = doc.custom_store_warehouse or get_default_source_warehouse(doc.company)
+		for field, warehouse in get_default_warehouses(doc.company).items():
+			doc.set(field, doc.get(field) or warehouse)
 
 	if not (doc.serial_no or (doc.item_code and doc.custom_batch_no)):
 		return
@@ -224,6 +233,7 @@ def sync_issue(doc, method=None):
 
 	issue = frappe.get_doc("Issue", doc.custom_issue)
 	values = {
+		"custom_warranty_claim": None if doc.status == "Cancelled" else doc.name,
 		"custom_avera_warranty_expiry_date": doc.warranty_expiry_date,
 		"custom_supplier_warranty_expiry_date": doc.custom_supplier_warranty_expiry_date,
 	}
@@ -242,6 +252,12 @@ def sync_issue(doc, method=None):
 		issue.save()
 
 
+def unlink_issue(doc, method=None):
+	"""Warranty Claim on_trash: the Issue can create a new claim."""
+	if doc.custom_issue:
+		frappe.db.set_value("Issue", {"name": doc.custom_issue, "custom_warranty_claim": doc.name}, "custom_warranty_claim", None)
+
+
 # ---------------------------------------------------------------- 1. receive + inspect
 
 
@@ -253,6 +269,38 @@ def receive_for_inspection(warranty_claim):
 
 	if claim.status not in ("Open", "Work In Progress"):
 		frappe.throw(_("Only an Open Warranty Claim can be sent for inspection."))
+	se = _receive_damaged_item(claim)
+
+	qi = frappe.new_doc("Quality Inspection")
+	qi.update(
+		{
+			"inspection_type": "Incoming",
+			"reference_type": "Stock Entry",
+			"reference_name": se.name,
+			"child_row_reference": se.items[0].name,
+			"item_code": claim.item_code,
+			"item_serial_no": claim.serial_no,
+			"batch_no": claim.custom_batch_no,
+			"sample_size": 1,
+			"inspected_by": frappe.session.user,
+			"company": claim.company,
+			"quality_inspection_template": frappe.get_cached_value("Item", claim.item_code, "quality_inspection_template"),
+			"remarks": _("Warranty Claim {0}").format(claim.name),
+		}
+	)
+	if qi.quality_inspection_template:
+		qi.get_item_specification_details()
+	qi.insert()
+
+	claim.custom_damaged_stock_entry = se.name
+	claim.custom_quality_inspection = qi.name
+	claim.status = "Inspecting"
+	claim.save()
+	return qi.name
+
+
+def _receive_damaged_item(claim):
+	"""Material Receipt of the customer's defective unit into the damaged warehouse."""
 	if claim.custom_damaged_stock_entry and frappe.db.get_value("Stock Entry", claim.custom_damaged_stock_entry, "docstatus") == 1:
 		frappe.throw(_("The defective item is already received in {0}.").format(get_link_to_form("Stock Entry", claim.custom_damaged_stock_entry)))
 	if not claim.item_code:
@@ -293,33 +341,7 @@ def receive_for_inspection(warranty_claim):
 	se.flags.ignore_links = True
 	se.insert()
 	se.submit()
-
-	qi = frappe.new_doc("Quality Inspection")
-	qi.update(
-		{
-			"inspection_type": "Incoming",
-			"reference_type": "Stock Entry",
-			"reference_name": se.name,
-			"child_row_reference": se.items[0].name,
-			"item_code": claim.item_code,
-			"item_serial_no": claim.serial_no,
-			"batch_no": claim.custom_batch_no,
-			"sample_size": 1,
-			"inspected_by": frappe.session.user,
-			"company": claim.company,
-			"quality_inspection_template": frappe.get_cached_value("Item", claim.item_code, "quality_inspection_template"),
-			"remarks": _("Warranty Claim {0}").format(claim.name),
-		}
-	)
-	if qi.quality_inspection_template:
-		qi.get_item_specification_details()
-	qi.insert()
-
-	claim.custom_damaged_stock_entry = se.name
-	claim.custom_quality_inspection = qi.name
-	claim.status = "Inspecting"
-	claim.save()
-	return qi.name
+	return se
 
 
 def _get_unit_rate(claim):
@@ -414,8 +436,7 @@ def issue_replacement(warranty_claim, warehouse=None, serial_no=None, batch_no=N
 
 	if claim.status != "Inspecting" or _qc_result(claim) != "Accepted":
 		frappe.throw(_("Issue the replacement after the Quality Inspection is approved."))
-	if claim.custom_delivery_note and frappe.db.get_value("Delivery Note", claim.custom_delivery_note, "docstatus") < 2:
-		frappe.throw(_("Replacement {0} already exists.").format(get_link_to_form("Delivery Note", claim.custom_delivery_note)))
+	_validate_no_replacement(claim)
 
 	warehouse = warehouse or claim.custom_store_warehouse
 	if not warehouse:
@@ -429,6 +450,64 @@ def issue_replacement(warranty_claim, warehouse=None, serial_no=None, batch_no=N
 	if has_batch and not batch_no:
 		frappe.throw(_("Select the Batch No of the replacement item."))
 
+	return _make_replacement_delivery_note(claim, warehouse, serial_no, batch_no)
+
+
+@frappe.whitelist()
+def replace_product(warranty_claim):
+	"""Move the defective unit into the damaged warehouse and deliver the same item from the store."""
+	claim = frappe.get_doc("Warranty Claim", warranty_claim)
+	claim.check_permission("write")
+
+	if claim.status not in ("Open", "Work In Progress"):
+		frappe.throw(_("Only an Open Warranty Claim can be replaced."))
+	_validate_no_replacement(claim)
+	if not claim.custom_store_warehouse:
+		frappe.throw(_("Set the Replacement From Warehouse first."))
+
+	se = _receive_damaged_item(claim)
+	claim.custom_damaged_stock_entry = se.name
+	claim.status = "Inspecting"
+	serial_no, batch_no = _pick_replacement(claim.item_code, claim.custom_store_warehouse)
+	return _make_replacement_delivery_note(claim, claim.custom_store_warehouse, serial_no, batch_no)
+
+
+def _validate_no_replacement(claim):
+	if claim.custom_delivery_note and frappe.db.get_value("Delivery Note", claim.custom_delivery_note, "docstatus") < 2:
+		frappe.throw(_("Replacement {0} already exists.").format(get_link_to_form("Delivery Note", claim.custom_delivery_note)))
+
+
+def _pick_replacement(item_code, warehouse):
+	"""(serial no, batch no) of the unit to deliver from the store, picked as Stock Settings picks them."""
+	from erpnext.stock.doctype.serial_and_batch_bundle.serial_and_batch_bundle import (
+		get_auto_batch_nos,
+		get_available_serial_nos,
+	)
+
+	has_serial, has_batch = frappe.get_cached_value("Item", item_code, ["has_serial_no", "has_batch_no"])
+	if not (has_serial or has_batch):
+		return None, None
+
+	kwargs = frappe._dict(
+		item_code=item_code,
+		warehouse=warehouse,
+		qty=1,
+		has_batch_no=has_batch,
+		posting_date=nowdate(),
+		posting_time=nowtime(),
+		based_on=frappe.db.get_single_value("Stock Settings", "pick_serial_and_batch_based_on") or "FIFO",
+	)
+	rows = get_available_serial_nos(kwargs) if has_serial else get_auto_batch_nos(kwargs)
+	if not rows:
+		frappe.throw(
+			_("No {0} in stock in {1} to replace the product with.").format(frappe.bold(item_code), frappe.bold(warehouse)),
+			title=_("Insufficient Stock"),
+		)
+	return rows[0].get("serial_no"), rows[0].get("batch_no")
+
+
+def _make_replacement_delivery_note(claim, warehouse, serial_no, batch_no):
+	has_serial, has_batch = frappe.get_cached_value("Item", claim.item_code, ["has_serial_no", "has_batch_no"])
 	dn = frappe.new_doc("Delivery Note")
 	dn.update(
 		{

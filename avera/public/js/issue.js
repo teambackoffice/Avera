@@ -19,7 +19,8 @@ frappe.ui.form.on("Issue", {
             grid.cannot_delete_rows = true;
         }
 
-        if (frm.is_new() || frm.doc.status === "Closed") return;
+        // one Warranty Claim per Issue: its link is in the Warranty Claim field
+        if (frm.is_new() || frm.doc.status === "Closed" || frm.doc.custom_warranty_claim) return;
         frm.add_custom_button(
             __("Warranty Claim"),
             () =>
