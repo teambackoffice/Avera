@@ -161,6 +161,14 @@ boot_session = "avera.boot.boot_session"
 # 	"Event": "frappe.desk.doctype.event.event.has_permission",
 # }
 
+permission_query_conditions = {
+    "Task": "avera.api.separation_task.get_permission_query_conditions",
+}
+
+has_permission = {
+    "Task": "avera.api.separation_task.has_permission",
+}
+
 # DocType Class
 # ---------------
 # Override standard doctype classes
