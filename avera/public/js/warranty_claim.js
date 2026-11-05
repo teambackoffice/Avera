@@ -15,6 +15,19 @@ frappe.ui.form.on("Warranty Claim", {
         if (frm.is_new()) avera_wc_set_default_warehouses(frm);
     },
 
+    after_save(frm) {
+        // the claim's replacement starts from its save: the damaged item goes out, a Delivery Note comes in
+        const doc = frm.doc;
+        if (!["Open", "Work In Progress"].includes(doc.status) || doc.warranty_amc_status !== "Under Warranty") return;
+        frappe.confirm(
+            __("Move the defective item to {0}? A replacement Delivery Note for the same item is then created from {1}.", [
+                frappe.bold(doc.custom_damaged_warehouse || __("the damaged warehouse")),
+                frappe.bold(doc.custom_store_warehouse || __("the store")),
+            ]),
+            () => avera_wc_call(frm, "replace_product", {})
+        );
+    },
+
     refresh(frm) {
         if (frm.is_new()) return;
         frm.dashboard.clear_headline();
@@ -61,15 +74,10 @@ function avera_wc_add_actions(frm, qc) {
 
     if (["Open", "Work In Progress"].includes(status)) {
         if (doc.warranty_amc_status === "Under Warranty") {
-            frm.add_custom_button(__("Replace Product"), () => {
-                frappe.confirm(
-                    __("Move the defective item to {0}? A replacement Delivery Note for the same item is then created from {1}.", [
-                        frappe.bold(doc.custom_damaged_warehouse || __("the damaged warehouse")),
-                        frappe.bold(doc.custom_store_warehouse || __("the store")),
-                    ]),
-                    () => avera_wc_call(frm, "replace_product", {})
-                );
-            }).addClass("btn-primary");
+            frm.dashboard.set_headline_alert(
+                __("Save the claim to move the defective item to the damaged warehouse and issue the replacement."),
+                "blue"
+            );
         } else {
             frm.dashboard.set_headline_alert(
                 doc.serial_no
