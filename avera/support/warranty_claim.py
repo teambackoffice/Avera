@@ -16,7 +16,7 @@ from avera.api.default_warehouse import get_default_source_warehouse
 
 WARRANTY_CLAIM_STATUSES = "\nOpen\nInspecting\nReplacement Issued\nRejected\nWork In Progress\nClosed\nCancelled"
 DAMAGED_WAREHOUSE_NAME = "Damaged Warehouse"
-LINKED_DOCTYPES = ("Stock Entry", "Delivery Note", "Purchase Invoice")
+LINKED_DOCTYPES = ("Stock Entry", "Sales Order", "Delivery Note", "Purchase Invoice")
 
 
 def setup_warranty_claim_fields():
@@ -42,8 +42,10 @@ def setup_warranty_claim_fields():
 					"label": "Replacement From Warehouse", "insert_after": "custom_replacement_column"},
 				{"fieldname": "custom_replacement_serial_no", "fieldtype": "Link", "options": "Serial No",
 					"label": "Replacement Serial No", "insert_after": "custom_store_warehouse", **ro},
+				{"fieldname": "custom_sales_order", "fieldtype": "Link", "options": "Sales Order",
+					"label": "Replacement Sales Order", "insert_after": "custom_replacement_serial_no", **ro},
 				{"fieldname": "custom_delivery_note", "fieldtype": "Link", "options": "Delivery Note",
-					"label": "Replacement Delivery Note", "insert_after": "custom_replacement_serial_no", **ro},
+					"label": "Replacement Delivery Note", "insert_after": "custom_sales_order", **ro},
 				{"fieldname": "custom_supplier_warranty_section", "fieldtype": "Section Break",
 					"label": "Supplier Warranty", "insert_after": "custom_delivery_note"},
 				{"fieldname": "custom_supplier", "fieldtype": "Link", "options": "Supplier", "label": "Supplier",
@@ -506,8 +508,39 @@ def _pick_replacement(item_code, warehouse):
 	return rows[0].get("serial_no"), rows[0].get("batch_no")
 
 
+def _make_replacement_sales_order(claim, warehouse):
+	"""Free Sales Order the replacement is delivered against (Selling Settings may require one)."""
+	so = frappe.new_doc("Sales Order")
+	so.update(
+		{
+			"customer": claim.customer,
+			"company": claim.company,
+			"transaction_date": nowdate(),
+			"delivery_date": nowdate(),
+			"set_warehouse": warehouse,
+			"ignore_pricing_rule": 1,
+			"custom_warranty_claim": claim.name,
+		}
+	)
+	so.append("items", {"item_code": claim.item_code, "qty": 1, "warehouse": warehouse, "delivery_date": nowdate()})
+	so.set_missing_values()
+	_make_free(so)
+	so.insert()
+	so.submit()
+	return so
+
+
+def _make_free(doc):
+	for row in doc.items:
+		# free of charge: no selling price, and ERPNext's selling-price check skips free items
+		row.update({"is_free_item": 1, "price_list_rate": 0, "rate": 0, "discount_percentage": 0,
+			"discount_amount": 0, "margin_rate_or_amount": 0})
+	doc.calculate_taxes_and_totals()
+
+
 def _make_replacement_delivery_note(claim, warehouse, serial_no, batch_no):
 	has_serial, has_batch = frappe.get_cached_value("Item", claim.item_code, ["has_serial_no", "has_batch_no"])
+	so = _make_replacement_sales_order(claim, warehouse)
 	dn = frappe.new_doc("Delivery Note")
 	dn.update(
 		{
@@ -526,19 +559,18 @@ def _make_replacement_delivery_note(claim, warehouse, serial_no, batch_no):
 			"item_code": claim.item_code,
 			"qty": 1,
 			"warehouse": warehouse,
+			"against_sales_order": so.name,
+			"so_detail": so.items[0].name,
 			"use_serial_batch_fields": 1,
 			"serial_no": serial_no if has_serial else None,
 			"batch_no": batch_no if has_batch else None,
 		},
 	)
 	dn.set_missing_values()
-	for row in dn.items:
-		# free of charge: no selling price, and ERPNext's selling-price check skips free items
-		row.update({"is_free_item": 1, "price_list_rate": 0, "rate": 0, "discount_percentage": 0,
-			"discount_amount": 0, "margin_rate_or_amount": 0})
-	dn.calculate_taxes_and_totals()
+	_make_free(dn)
 	dn.insert()
 
+	claim.custom_sales_order = so.name
 	claim.custom_replacement_serial_no = serial_no
 	claim.custom_store_warehouse = warehouse
 	claim.custom_delivery_note = dn.name
@@ -568,8 +600,13 @@ def update_claim_from_delivery_note(doc, method=None):
 	claim = frappe.get_doc("Warranty Claim", doc.custom_warranty_claim)
 	if doc.docstatus == 1:
 		if not doc.grand_total:
-			# free replacement: nothing to invoice, keep it out of "To Bill"
+			# free replacement: nothing to invoice, keep it and its Sales Order out of "To Bill"
 			doc.db_set({"per_billed": 100, "status": "Completed"})
+			if claim.custom_sales_order and not frappe.db.get_value("Sales Order", claim.custom_sales_order, "grand_total"):
+				frappe.db.set_value(
+					"Sales Order", claim.custom_sales_order,
+					{"per_billed": 100, "billing_status": "Fully Billed", "status": "Completed"},
+				)
 		claim.custom_delivery_note = doc.name
 		claim.status = "Replacement Issued"
 		claim.resolution_date = claim.resolution_date or now_datetime()
