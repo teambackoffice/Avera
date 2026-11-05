@@ -12,14 +12,13 @@
   "company",
   "status",
   "warehouse_section",
+  "damaged_warehouse",
   "scrap_warehouse",
   "column_break_wh",
   "replacement_warehouse",
   "items_section",
   "items",
   "stock_entries_section",
-  "scrap_stock_entry",
-  "column_break_se",
   "replacement_stock_entry",
   "more_info_section",
   "remarks",
@@ -76,7 +75,7 @@
   {
    "fieldname": "status",
    "fieldtype": "Select",
-   "options": "Draft\nOpen\nReplaced\nCompleted\nCancelled",
+   "options": "Draft\nIn Progress\nCompleted\nCancelled",
    "default": "Draft",
    "label": "Status",
    "in_list_view": 1,
@@ -88,6 +87,13 @@
    "fieldname": "warehouse_section",
    "fieldtype": "Section Break",
    "label": "Warehouses"
+  },
+  {
+   "fieldname": "damaged_warehouse",
+   "fieldtype": "Link",
+   "options": "Warehouse",
+   "label": "Damaged Warehouse",
+   "description": "Defective items are listed from here"
   },
   {
    "fieldname": "scrap_warehouse",
@@ -110,7 +116,7 @@
    "fieldname": "items_section",
    "fieldtype": "Section Break",
    "label": "Warranty Items",
-   "description": "Tick the items to claim and Save. Ticked items with Move to Scrap go to the Scrap Warehouse; the rest stay only if their supplier warranty is still valid."
+   "description": "Get the items from the Damaged Warehouse. Tick Move to Scrap for items whose supplier warranty has expired and click Move to Scrap; the rest are claimed from the supplier with Replace."
   },
   {
    "fieldname": "items",
@@ -123,18 +129,6 @@
    "fieldname": "stock_entries_section",
    "fieldtype": "Section Break",
    "label": "Stock Entries"
-  },
-  {
-   "fieldname": "scrap_stock_entry",
-   "fieldtype": "Link",
-   "options": "Stock Entry",
-   "label": "Scrap Stock Entry",
-   "no_copy": 1,
-   "read_only": 1
-  },
-  {
-   "fieldname": "column_break_se",
-   "fieldtype": "Column Break"
   },
   {
    "fieldname": "replacement_stock_entry",
@@ -167,7 +161,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-04 12:00:00.000000",
+ "modified": "2026-11-05 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Avera",
  "name": "Supplier Warranty Claim",

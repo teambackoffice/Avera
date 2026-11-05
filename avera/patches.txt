@@ -35,3 +35,4 @@ avera.patches.resignation_review_flow
 avera.patches.add_separation_type
 avera.patches.setup_supplier_warranty_claim
 avera.patches.add_warranty_replacement_sales_order
+avera.patches.supplier_warranty_claim_damaged_flow
