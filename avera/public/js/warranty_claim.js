@@ -16,24 +16,49 @@ frappe.ui.form.on("Warranty Claim", {
     },
 
     after_save(frm) {
-        // the claim's replacement starts from its save: the damaged item goes out, a Delivery Note comes in
-        const doc = frm.doc;
-        if (!["Open", "Work In Progress"].includes(doc.status) || doc.warranty_amc_status !== "Under Warranty") return;
-        frappe.confirm(
-            __("Move the defective item to {0}? A replacement Delivery Note for the same item is then created from {1}.", [
-                frappe.bold(doc.custom_damaged_warehouse || __("the damaged warehouse")),
-                frappe.bold(doc.custom_store_warehouse || __("the store")),
-            ]),
-            () => avera_wc_call(frm, "replace_product", {})
-        );
+        // asked from refresh: a new claim's first save changes the route, which closes any open dialog
+        frm.avera_wc_saved = true;
     },
 
     refresh(frm) {
         if (frm.is_new()) return;
         frm.dashboard.clear_headline();
         avera_wc_get_qc_result(frm).then((qc) => avera_wc_add_actions(frm, qc));
+        avera_wc_ask_replacement(frm);
     },
 });
+
+function avera_wc_ask_replacement(frm) {
+    // only after a save: asked from the refresh that follows it, as a new claim's first save changes the
+    // route, which closes any open dialog
+    const doc = frm.doc;
+    if (!frm.avera_wc_saved) return;
+    frm.avera_wc_saved = false;
+    if (!["Open", "Work In Progress"].includes(doc.status) || doc.warranty_amc_status !== "Under Warranty") return;
+
+    const answer = (replace) => {
+        dialog.hide();
+        if (replace) avera_wc_call(frm, "replace_product", {});
+    };
+    const dialog = new frappe.ui.Dialog({
+        title: __("Replace Product"),
+        primary_action_label: __("Yes"),
+        primary_action: () => answer(true),
+        secondary_action_label: __("No"),
+        secondary_action: () => answer(false),
+    });
+    dialog.$body.append(
+        `<p>${__("Move the defective item to {0}? A replacement Delivery Note for the same item is then created from {1}.", [
+            `<b>${doc.custom_damaged_warehouse || __("the damaged warehouse")}</b>`,
+            `<b>${doc.custom_store_warehouse || __("the store")}</b>`,
+        ])}</p>`
+    );
+    // after the current route has finished rendering, so its dialog cleanup does not close this one
+    setTimeout(() => {
+        const route = frappe.get_route();
+        if (route[0] === "Form" && route[2] === doc.name) dialog.show();
+    }, 300);
+}
 
 function avera_wc_set_default_warehouses(frm) {
     if (!frm.doc.company) return;
