@@ -34,3 +34,4 @@ avera.patches.set_salary_payable_as_payroll_payable
 avera.patches.resignation_review_flow
 avera.patches.add_separation_type
 avera.patches.setup_supplier_warranty_claim
+avera.patches.add_warranty_replacement_sales_order
