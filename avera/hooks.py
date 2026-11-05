@@ -377,6 +377,7 @@ doc_events = {
     "Warranty Claim": {
         "before_validate": "avera.support.warranty_claim.set_warranty_details",
         "on_update": "avera.support.warranty_claim.sync_issue",
+        "on_trash": "avera.support.warranty_claim.unlink_issue",
     },
     "Issue": {
         "after_insert": "avera.support.issue.send_ticket_acknowledgement",

@@ -7,12 +7,42 @@ frappe.ui.form.on("Warranty Claim", {
         );
     },
 
+    onload(frm) {
+        if (frm.is_new()) avera_wc_set_default_warehouses(frm);
+    },
+
+    company(frm) {
+        if (frm.is_new()) avera_wc_set_default_warehouses(frm);
+    },
+
+    after_save(frm) {
+        // the claim's replacement starts from its save: the damaged item goes out, a Delivery Note comes in
+        const doc = frm.doc;
+        if (!["Open", "Work In Progress"].includes(doc.status) || doc.warranty_amc_status !== "Under Warranty") return;
+        frappe.confirm(
+            __("Move the defective item to {0}? A replacement Delivery Note for the same item is then created from {1}.", [
+                frappe.bold(doc.custom_damaged_warehouse || __("the damaged warehouse")),
+                frappe.bold(doc.custom_store_warehouse || __("the store")),
+            ]),
+            () => avera_wc_call(frm, "replace_product", {})
+        );
+    },
+
     refresh(frm) {
         if (frm.is_new()) return;
         frm.dashboard.clear_headline();
         avera_wc_get_qc_result(frm).then((qc) => avera_wc_add_actions(frm, qc));
     },
 });
+
+function avera_wc_set_default_warehouses(frm) {
+    if (!frm.doc.company) return;
+    frappe.xcall(`${AVERA_WC}.get_default_warehouses`, { company: frm.doc.company }).then((defaults) => {
+        Object.entries(defaults).forEach(([field, warehouse]) => {
+            if (!frm.doc[field] && warehouse) frm.set_value(field, warehouse);
+        });
+    });
+}
 
 function avera_wc_get_qc_result(frm) {
     if (!frm.doc.custom_quality_inspection) return Promise.resolve(null);
@@ -44,14 +74,10 @@ function avera_wc_add_actions(frm, qc) {
 
     if (["Open", "Work In Progress"].includes(status)) {
         if (doc.warranty_amc_status === "Under Warranty") {
-            frm.add_custom_button(__("Verify Product (QC)"), () => {
-                frappe.confirm(
-                    __("Receive the defective item into {0} and create a Quality Inspection for it?", [
-                        doc.custom_damaged_warehouse || __("the damaged warehouse"),
-                    ]),
-                    () => avera_wc_call(frm, "receive_for_inspection", {}, "Quality Inspection")
-                );
-            }).addClass("btn-primary");
+            frm.dashboard.set_headline_alert(
+                __("Save the claim to move the defective item to the damaged warehouse and issue the replacement."),
+                "blue"
+            );
         } else {
             frm.dashboard.set_headline_alert(
                 doc.serial_no
@@ -64,10 +90,11 @@ function avera_wc_add_actions(frm, qc) {
     }
 
     if (status === "Inspecting") {
-        if (qc === "Accepted") {
+        // claims replaced without a Quality Inspection only wait for their draft Delivery Note (below)
+        if (doc.custom_quality_inspection && qc === "Accepted") {
             frm.dashboard.set_headline_alert(__("QC approved. Issue the replacement item."), "green");
             frm.add_custom_button(__("Issue Replacement"), () => avera_wc_replacement_dialog(frm)).addClass("btn-primary");
-        } else {
+        } else if (doc.custom_quality_inspection) {
             frm.dashboard.set_headline_alert(
                 __("Waiting for QC approval of {0}.", [avera_wc_link("Quality Inspection", doc.custom_quality_inspection)]),
                 "blue"

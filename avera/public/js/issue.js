@@ -1,8 +1,13 @@
 frappe.ui.form.on("Issue", {
     setup(frm) {
-        // the customer's submitted invoices (avera.support.issue.set_invoice_warranty)
+        // the customer's submitted invoices that sold this product (avera.support.issue.set_invoice_warranty)
         frm.set_query("custom_invoice_id", () => ({
-            filters: Object.assign({ docstatus: 1 }, frm.doc.customer ? { customer: frm.doc.customer } : {}),
+            query: "avera.support.issue.invoice_query",
+            filters: {
+                customer: frm.doc.customer,
+                product_id: frm.doc.custom_product_id,
+                product: frm.doc.custom_product,
+            },
         }));
     },
 
@@ -14,7 +19,8 @@ frappe.ui.form.on("Issue", {
             grid.cannot_delete_rows = true;
         }
 
-        if (frm.is_new() || frm.doc.status === "Closed") return;
+        // one Warranty Claim per Issue: its link is in the Warranty Claim field
+        if (frm.is_new() || frm.doc.status === "Closed" || frm.doc.custom_warranty_claim) return;
         frm.add_custom_button(
             __("Warranty Claim"),
             () =>
@@ -24,6 +30,15 @@ frappe.ui.form.on("Issue", {
                 }),
             __("Create")
         );
+    },
+
+    custom_invoice_id(frm) {
+        if (!frm.doc.custom_invoice_id) return;
+        frappe.db.get_value("Sales Invoice", frm.doc.custom_invoice_id, "customer").then(({ message }) => {
+            if (message && message.customer !== frm.doc.customer) {
+                frm.set_value("customer", message.customer);
+            }
+        });
     },
 
     custom_quality_check_template(frm) {
