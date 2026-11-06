@@ -54,7 +54,11 @@ def clear_on_cancel(doc, method=None):
 
 
 def backfill_status():
-	for doc in frappe.get_all("Quotation", filters={"docstatus": ["<", 2]}, fields=["name", "docstatus", "workflow_state"]):
+	fields = ["name", "docstatus"]
+	# workflow_state only exists once a workflow has been set up on Quotation
+	if frappe.db.has_column("Quotation", "workflow_state"):
+		fields.append("workflow_state")
+	for doc in frappe.get_all("Quotation", filters={"docstatus": ["<", 2]}, fields=fields):
 		frappe.db.set_value("Quotation", doc.name, FIELDNAME, get_status(doc), update_modified=False)
 
 
