@@ -7,9 +7,6 @@ frappe.ui.form.on("Employee", {
     },
 
     refresh(frm) {
-        // enforced on save by avera.api.employee_setup.validate_holiday_list
-        frm.set_df_property("holiday_list", "reqd", 1);
-
         if (!frm.is_new() && frm.doc.status === "Active") {
             frm.add_custom_button("Create Leave Policy Assignment", () => {
                 frappe.db.get_value("Leave Period", { "is_active": 1 }, ["name", "from_date", "to_date"])

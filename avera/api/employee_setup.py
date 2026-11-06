@@ -1,9 +1,11 @@
 import frappe
 from frappe import _
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+from frappe.utils import getdate
 
 SALARY_STRUCTURE_FIELD = "custom_salary_structure"
 BASE_FIELD = "custom_base_salary"
+HOLIDAY_LIST_FIELD = "custom_holiday_list"
 NEW = "eval:doc.__islocal"
 
 
@@ -21,6 +23,11 @@ def setup_employee_setup_fields():
     for df in fields:
         df["insert_after"] = insert_after
         insert_after = df["fieldname"]
+    # Attendance & Leaves tab, beside the standard Holiday List (which HRMS hides)
+    fields.append(
+        field(HOLIDAY_LIST_FIELD, "Link", "Holiday List", options="Holiday List", insert_after="holiday_list",
+              depends_on=NEW, mandatory_depends_on=NEW, description="Assigned from the Date of Joining")
+    )
     create_custom_fields({"Employee": fields}, update=True)
 
 
@@ -60,16 +67,37 @@ def validate_salary_and_leave(doc, method=None):
 def validate_holiday_list(doc, method=None):
     """doc_events hook: Employee -> validate
 
-    Every Employee needs their own Holiday List (attendance, leave and payroll working days).
+    A new Employee needs a Holiday List: HRMS reads it from a Holiday List Assignment (not the standard
+    Employee field), created from it on insert (create_holiday_list_assignment).
     """
-    if frappe.flags.in_install or frappe.flags.in_migrate or frappe.flags.in_patch:
+    if not doc.is_new() or frappe.flags.in_install or frappe.flags.in_migrate or frappe.flags.in_patch:
         return
-    if not doc.holiday_list:
+    if not doc.get(HOLIDAY_LIST_FIELD):
         frappe.throw(
             _("Please set the Holiday List for Employee {0}.").format(frappe.bold(doc.employee_name or doc.name)),
             frappe.MandatoryError,
             title=_("Holiday List Required"),
         )
+    if doc.date_of_joining and getdate(doc.date_of_joining) > getdate(
+        frappe.db.get_value("Holiday List", doc.get(HOLIDAY_LIST_FIELD), "to_date")
+    ):
+        frappe.throw(_("Holiday List {0} ends before the Date of Joining.").format(frappe.bold(doc.get(HOLIDAY_LIST_FIELD))))
+
+
+def create_holiday_list_assignment(doc):
+    """Submitted Holiday List Assignment from the joining date (or the list's start, if later)."""
+    if not doc.get(HOLIDAY_LIST_FIELD):
+        return
+    list_start = frappe.db.get_value("Holiday List", doc.get(HOLIDAY_LIST_FIELD), "from_date")
+    frappe.get_doc(
+        {
+            "doctype": "Holiday List Assignment",
+            "applicable_for": "Employee",
+            "assigned_to": doc.name,
+            "holiday_list": doc.get(HOLIDAY_LIST_FIELD),
+            "from_date": max(getdate(doc.date_of_joining or list_start), getdate(list_start)),
+        }
+    ).insert(ignore_permissions=True).submit()
 
 
 def create_salary_and_leave_assignments(doc, method=None):
@@ -80,6 +108,8 @@ def create_salary_and_leave_assignments(doc, method=None):
     later cycles come from its daily run). Any error here undoes the new Employee too, so it is never left without them.
     """
     from avera.leave_policy_scheduler import assign_anniversary_leaves, is_auto_assign_enabled
+
+    create_holiday_list_assignment(doc)
 
     if doc.get(SALARY_STRUCTURE_FIELD):
         frappe.get_doc(
