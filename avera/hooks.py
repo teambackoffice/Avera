@@ -412,7 +412,10 @@ doc_events = {
         "on_update": "avera.api.crm_status.update_lead_from_opportunity",
     },
     "Employee": {
-        "validate": "avera.api.employee_setup.validate_salary_and_leave",
+        "validate": [
+            "avera.api.employee_setup.validate_salary_and_leave",
+            "avera.api.employee_setup.validate_holiday_list",
+        ],
         "after_insert": "avera.api.employee_setup.create_salary_and_leave_assignments",
         "on_update": "avera.payroll.employee_exit.create_leave_encashments",
     },

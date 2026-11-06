@@ -57,6 +57,21 @@ def validate_salary_and_leave(doc, method=None):
         ))
 
 
+def validate_holiday_list(doc, method=None):
+    """doc_events hook: Employee -> validate
+
+    Every Employee needs their own Holiday List (attendance, leave and payroll working days).
+    """
+    if frappe.flags.in_install or frappe.flags.in_migrate or frappe.flags.in_patch:
+        return
+    if not doc.holiday_list:
+        frappe.throw(
+            _("Please set the Holiday List for Employee {0}.").format(frappe.bold(doc.employee_name or doc.name)),
+            frappe.MandatoryError,
+            title=_("Holiday List Required"),
+        )
+
+
 def create_salary_and_leave_assignments(doc, method=None):
     """doc_events hook: Employee -> after_insert
 
