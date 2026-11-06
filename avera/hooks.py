@@ -315,6 +315,7 @@ doc_events = {
             "avera.api.warranty.validate_warranty_submitted_for_sales_invoice",
             "avera.api.margin.validate_margin_discount_approved",
         ],
+        "on_update": "avera.api.warranty.link_warranty_to_invoice",
         "on_submit": [
             "avera.api.warranty.link_warranty_to_invoice",
             "avera.api.sales_return_request.update_request_links",
@@ -324,6 +325,7 @@ doc_events = {
             "avera.api.warranty.link_warranty_to_invoice",
             "avera.api.sales_return_request.update_request_links",
         ],
+        "on_trash": "avera.api.warranty.link_warranty_to_invoice",
     },
     "Supplier Quotation": {
         "validate": "avera.api.supplier_quotation.validate_one_quotation_per_supplier"
@@ -378,6 +380,7 @@ doc_events = {
         "before_validate": "avera.api.purchase_order_reference.set_purchase_order_from_items",
         "before_submit": "avera.api.warranty.validate_warranty_submitted_for_purchase_invoice",
         "validate": "avera.overrides.purchase_invoice.fix_serial_no_from_pr",
+        "on_update": "avera.api.warranty.link_warranty_to_invoice",
         "on_submit": [
             "avera.api.product_cost.update_product_cost_from_doc",
             "avera.api.warranty.link_warranty_to_invoice",
@@ -387,7 +390,10 @@ doc_events = {
             "avera.support.warranty_claim.clear_debit_note_on_cancel",
             "avera.api.warranty.link_warranty_to_invoice",
         ],
-        "on_trash": "avera.support.warranty_claim.clear_debit_note_on_cancel",
+        "on_trash": [
+            "avera.support.warranty_claim.clear_debit_note_on_cancel",
+            "avera.api.warranty.link_warranty_to_invoice",
+        ],
     },
     "Warranty Claim": {
         "before_validate": "avera.support.warranty_claim.set_warranty_details",

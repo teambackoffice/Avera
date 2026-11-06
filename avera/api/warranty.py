@@ -17,6 +17,13 @@ def _get_serial_nos(item):
     return []
 
 
+def _get_billed_invoice(invoice_doctype, invoice):
+    """The invoice a Delivery Note / Purchase Receipt row was made from, unless cancelled; an invoice
+    made later is set by link_warranty_to_invoice."""
+    if invoice and frappe.db.get_value(invoice_doctype, invoice, ["docstatus", "is_return"]) in ((0, 0), (1, 0)):
+        return invoice
+
+
 def _create_warranty(source_doctype, source, item, period_days, serial_no=None):
     if not period_days:
         frappe.throw(
@@ -70,9 +77,11 @@ def _create_warranty(source_doctype, source, item, period_days, serial_no=None):
         warranty.customer_name = source.customer_name
         warranty.custom_delivery_note = source.name
         warranty.custom_sales_order = item.get("against_sales_order")
+        warranty.custom_sales_invoice = _get_billed_invoice("Sales Invoice", item.get("against_sales_invoice"))
     else:
         warranty.custom_purchase_receipt = source.name
         warranty.custom_purchase_order = item.get("purchase_order")
+        warranty.custom_purchase_invoice = _get_billed_invoice("Purchase Invoice", item.get("purchase_invoice"))
         warranty.supplier = source.supplier
 
     warranty.description = (
@@ -300,22 +309,49 @@ INVOICE_WARRANTY_LINKS = {
 }
 
 
-def link_warranty_to_invoice(doc, method=None):
-    """doc_events hook: Sales / Purchase Invoice -> on_submit, on_cancel
+def backfill_warranty_invoices():
+    """Set the invoice on Warranty records whose Delivery Note / Purchase Receipt was billed before the
+    invoice link existed, or was made from the invoice."""
+    for invoice_doctype, (receipt_field, warranty_receipt_field, warranty_invoice_field) in INVOICE_WARRANTY_LINKS.items():
+        receipt_doctype = "Delivery Note" if invoice_doctype == "Sales Invoice" else "Purchase Receipt"
+        made_from_invoice_field = "against_sales_invoice" if invoice_doctype == "Sales Invoice" else "purchase_invoice"
+        for warranty in frappe.get_all(
+            "Warranty",
+            filters={warranty_receipt_field: ["is", "set"], warranty_invoice_field: ["is", "not set"], "docstatus": ["<", 2]},
+            fields=["name", warranty_receipt_field, "item_code"],
+        ):
+            receipt = warranty.get(warranty_receipt_field)
+            invoices = frappe.get_all(
+                f"{receipt_doctype} Item",
+                filters={"parent": receipt, "item_code": warranty.item_code, made_from_invoice_field: ["is", "set"]},
+                pluck=made_from_invoice_field,
+            ) + frappe.get_all(
+                f"{invoice_doctype} Item",
+                filters={receipt_field: receipt, "item_code": warranty.item_code, "docstatus": ["<", 2]},
+                pluck="parent",
+            )
+            invoice = next((i for i in invoices if _get_billed_invoice(invoice_doctype, i)), None)
+            if invoice:
+                frappe.db.set_value("Warranty", warranty.name, warranty_invoice_field, invoice, update_modified=False)
 
-    Sets the invoice on the Warranty records created from the Delivery Note /
-    Purchase Receipt it bills, and clears it again when the invoice is cancelled.
+
+def link_warranty_to_invoice(doc, method=None):
+    """doc_events hook: Sales / Purchase Invoice -> on_update, on_submit, on_cancel, on_trash
+
+    Sets the invoice, from its first save, on the Warranty records created from the Delivery Note /
+    Purchase Receipt it bills, and clears it again when the invoice is cancelled or deleted.
     """
     if doc.get("is_return"):
         return
 
     receipt_field, warranty_receipt_field, warranty_invoice_field = INVOICE_WARRANTY_LINKS[doc.doctype]
 
-    if method == "on_cancel":
-        frappe.db.set_value(
-            "Warranty", {warranty_invoice_field: doc.name}, warranty_invoice_field, None,
-            update_modified=False,
-        )
+    # re-linked on every save, so rows removed from a draft invoice no longer point to it
+    frappe.db.set_value(
+        "Warranty", {warranty_invoice_field: doc.name}, warranty_invoice_field, None,
+        update_modified=False,
+    )
+    if method in ("on_cancel", "on_trash"):
         return
 
     for item in doc.items:
