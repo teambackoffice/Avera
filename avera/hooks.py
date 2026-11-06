@@ -246,9 +246,9 @@ doc_events = {
             "avera.qc.purchase_receipt.set_accepted_rejected_qty",
             "avera.api.purchase_order_reference.set_purchase_order_from_items",
         ],
-        "on_update": "avera.qc.purchase_receipt.create_quality_inspections",
+        "on_update": "avera.qc.stock_inspection.create_quality_inspections",
         "before_submit": [
-            "avera.qc.purchase_receipt.validate_qc_approved",
+            "avera.qc.stock_inspection.validate_qc_approved",
             "avera.overrides.purchase_receipt.validate_landed_cost_voucher_before_submit",
         ],
         "on_submit": [
@@ -274,7 +274,7 @@ doc_events = {
         ],
         "on_submit": [
             "avera.qc.quality_inspection.sync_qi_status_to_reference",
-            "avera.qc.purchase_receipt.submit_purchase_receipt_on_qc_approval",
+            "avera.qc.stock_inspection.submit_reference_on_qc_approval",
             "avera.support.warranty_claim.update_claim_from_quality_inspection",
         ],
         "on_cancel": "avera.qc.quality_inspection.sync_qi_status_to_reference",
@@ -289,6 +289,8 @@ doc_events = {
             "avera.api.margin.validate_selling_margin",
             "avera.api.sales_return_request.validate_delivery_note_return",
         ],
+        "on_update": "avera.qc.stock_inspection.create_quality_inspections",
+        "before_submit": "avera.qc.stock_inspection.validate_qc_approved",
         "on_submit": [
             "avera.api.warranty.create_warranty_from_delivery_note",
             "avera.support.warranty_claim.update_claim_from_delivery_note",

@@ -39,3 +39,4 @@ avera.patches.supplier_warranty_claim_damaged_flow
 avera.patches.salary_payable_default_for_all_companies
 avera.patches.remove_end_of_service
 avera.patches.add_employee_holiday_list_field
+avera.patches.show_qi_awaiting_approval

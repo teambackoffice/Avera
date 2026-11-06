@@ -1255,13 +1255,13 @@
   "doctype_or_field": "DocField",
   "field_name": "quality_inspection",
   "is_system_generated": 0,
-  "modified": "2026-11-03 10:51:43.607952",
+  "modified": "2026-11-06 12:00:00.000000",
   "module": null,
   "name": "Delivery Note Item-quality_inspection-hidden",
   "property": "hidden",
   "property_type": "Check",
   "row_name": null,
-  "value": "1"
+  "value": "0"
  },
  {
   "default_value": null,
