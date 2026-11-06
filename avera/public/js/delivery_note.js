@@ -1,4 +1,5 @@
-// Shipment, Installation Note, Delivery Trip and Quality Inspection are not used
+// Shipment, Installation Note and Delivery Trip are not used; Quality Inspections are created on save
+// (avera.qc.stock_inspection.create_quality_inspections), as for Purchase Receipt
 const AVERA_HIDDEN_DN_CREATE_BUTTONS = ["Shipment", "Installation Note", "Delivery Trip", "Quality Inspection(s)"];
 
 frappe.ui.form.on("Delivery Note", {

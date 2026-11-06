@@ -62,7 +62,7 @@ def setup_qi_status_fields():
     field = {
         "fieldname": QI_STATUS_FIELD,
         "fieldtype": "Data",
-        "label": "QI Status",
+        "label": "QC Status",
         # set by sync_qi_status_to_reference; a fetch would overwrite "Draft" on every save
         "fetch_from": "",
         "read_only": 1,
@@ -75,12 +75,19 @@ def setup_qi_status_fields():
     create_custom_fields({f"{dt} Item": [field] for dt in QI_STATUS_DOCTYPES}, update=True)
 
 
-def get_qi_display_status(docstatus, status):
-    """Draft while the inspection is not submitted, its result once submitted, blank once cancelled."""
+# approval workflow states (Quality Inspection Approval) shown while the inspection is not submitted
+WORKFLOW_DISPLAY_STATUS = {"Pending": "Awaiting Approval", "Rejected": "Rejected"}
+
+
+def get_qi_display_status(docstatus, status, workflow_state=None):
+    """Draft, or Awaiting Approval once sent to QC Manager, while the inspection is not submitted;
+    its result once submitted, blank once cancelled."""
     if docstatus == 0:
-        return "Draft"
+        return WORKFLOW_DISPLAY_STATUS.get(workflow_state, "Draft")
     if docstatus == 1:
-        return status or ""
+        # Accepted / Rejected from the readings (QC Manager's Reject forces Rejected, sync_status_from_readings);
+        # an approved inspection without parameters is accepted (set_accepted_rejected_qty)
+        return status or "Accepted"
     return ""
 
 
@@ -92,7 +99,7 @@ def sync_qi_status_to_reference(doc, method=None):
         # column is added by the avera.patches.add_qi_status_to_items patch (bench migrate)
         return
 
-    status = "" if method == "on_trash" else get_qi_display_status(doc.docstatus, doc.status)
+    status = "" if method == "on_trash" else get_qi_display_status(doc.docstatus, doc.status, doc.get("workflow_state"))
     item_doctype = f"{doc.reference_type} Item"
     filters = {"parent": doc.reference_name, "parenttype": doc.reference_type}
     if doc.child_row_reference:
@@ -109,10 +116,10 @@ def backfill_qi_status():
             filters={"quality_inspection": ["is", "set"]},
             fields=["name", "quality_inspection"],
         ):
-            status, docstatus = frappe.db.get_value(
-                "Quality Inspection", row.quality_inspection, ["status", "docstatus"]
-            ) or (None, None)
+            status, docstatus, workflow_state = frappe.db.get_value(
+                "Quality Inspection", row.quality_inspection, ["status", "docstatus", "workflow_state"]
+            ) or (None, None, None)
             frappe.db.set_value(
                 f"{doctype} Item", row.name, QI_STATUS_FIELD,
-                get_qi_display_status(docstatus, status), update_modified=False,
+                get_qi_display_status(docstatus, status, workflow_state), update_modified=False,
             )
