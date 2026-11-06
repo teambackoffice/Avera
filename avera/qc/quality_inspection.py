@@ -110,16 +110,19 @@ def sync_qi_status_to_reference(doc, method=None):
 
 
 def backfill_qi_status():
+    # workflow_state only exists once a workflow has been set up on Quality Inspection
+    qi_fields = ["status", "docstatus"]
+    if frappe.db.has_column("Quality Inspection", "workflow_state"):
+        qi_fields.append("workflow_state")
     for doctype in QI_STATUS_DOCTYPES:
         for row in frappe.get_all(
             f"{doctype} Item",
             filters={"quality_inspection": ["is", "set"]},
             fields=["name", "quality_inspection"],
         ):
-            status, docstatus, workflow_state = frappe.db.get_value(
-                "Quality Inspection", row.quality_inspection, ["status", "docstatus", "workflow_state"]
-            ) or (None, None, None)
+            qi = frappe.db.get_value("Quality Inspection", row.quality_inspection, qi_fields, as_dict=True) or {}
             frappe.db.set_value(
                 f"{doctype} Item", row.name, QI_STATUS_FIELD,
-                get_qi_display_status(docstatus, status, workflow_state), update_modified=False,
+                get_qi_display_status(qi.get("docstatus"), qi.get("status"), qi.get("workflow_state")),
+                update_modified=False,
             )
