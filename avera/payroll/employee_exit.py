@@ -7,7 +7,7 @@ relieving date, so the final payroll picks each one up exactly once.
 import frappe
 from frappe import _
 from frappe.desk.form.assign_to import add as assign_to
-from frappe.utils import get_link_to_form, getdate
+from frappe.utils import flt, get_link_to_form, getdate
 from frappe.utils.user import get_users_with_role
 
 from hrms.payroll.doctype.salary_structure_assignment.salary_structure_assignment import (
@@ -18,6 +18,8 @@ FINANCE_ROLE = "Accounts Manager"
 FINAL_SLIP_FIELD = "custom_is_final_salary_slip"
 SEPARATION_TYPE_FIELD = "custom_separation_type"
 SEPARATION_TYPES = ("Resignation", "Termination", "Deceased")
+# a day's salary for leave encashment is the monthly total salary over 30 days
+DAYS_PER_MONTH = 30
 
 
 def create_leave_encashments(doc, method=None):
@@ -60,6 +62,7 @@ def create_leave_encashments(doc, method=None):
 			}
 		)
 		encashment.get_leave_details_for_encashment()
+		set_encashment_amount_from_salary(encashment)
 		if encashment.encashment_amount <= 0:
 			continue
 
@@ -72,6 +75,24 @@ def create_leave_encashments(doc, method=None):
 			_("Leave Encashment {0} created and sent to Finance.").format(", ".join(created)),
 			indicator="green",
 			alert=True,
+		)
+
+
+def set_encashment_amount_from_salary(doc, method=None):
+	"""doc_events hook: Leave Encashment -> validate
+
+	Each encashed day is paid at a day's total salary: the base of the employee's Salary Structure
+	Assignment on the encashment date over 30 days (instead of HRMS's fixed amount per day).
+	"""
+	base = frappe.db.get_value(
+		"Salary Structure Assignment",
+		{"employee": doc.employee, "docstatus": 1, "from_date": ("<=", doc.encashment_date or getdate())},
+		"base",
+		order_by="from_date desc",
+	)
+	if base:
+		doc.encashment_amount = flt(
+			flt(doc.encashment_days) * flt(base) / DAYS_PER_MONTH, doc.precision("encashment_amount")
 		)
 
 
