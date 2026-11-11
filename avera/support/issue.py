@@ -236,12 +236,22 @@ def validate_issue_warranty(doc, method=None):
 
 def get_supplier_warranty_expiry(doc):
     """(applicable, expiry date) of the supplier warranty for the Issue's Product ID; no expiry when
-    the serial no or the Purchase Receipt it came in on is not known."""
+    the serial no or the Purchase Receipt / Invoice it came in on is not known."""
+    from avera.support.warranty_claim import _get_purchase_voucher
+
     serial = doc.get("custom_product_id") and frappe.db.get_value(
-        "Serial No", doc.custom_product_id.strip(), ["item_code", "reference_doctype", "reference_name", "posting_date"],
+        "Serial No", doc.custom_product_id.strip(), ["name", "item_code", "reference_doctype", "reference_name"],
         as_dict=True,
     )
-    if not serial or serial.reference_doctype != "Purchase Receipt":
+    if not serial:
+        return True, None
+
+    # the Serial No's source document is set only when the receipt created it (not for a serial no
+    # entered beforehand), so take the purchase that brought it into stock
+    purchase = _get_purchase_voucher(frappe._dict(item_code=serial.item_code, serial_no=serial.name))
+    if not purchase and serial.reference_doctype in ("Purchase Receipt", "Purchase Invoice"):
+        purchase = (serial.reference_doctype, serial.reference_name)
+    if not purchase:
         return True, None
 
     is_warranty_item, days = frappe.get_cached_value(
@@ -250,5 +260,5 @@ def get_supplier_warranty_expiry(doc):
     if not is_warranty_item or not cint(days):
         return False, None
 
-    received_on = frappe.db.get_value("Purchase Receipt", serial.reference_name, "posting_date") or serial.posting_date
+    received_on = frappe.db.get_value(purchase[0], purchase[1], "posting_date")
     return True, getdate(add_days(received_on, cint(days)))

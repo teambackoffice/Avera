@@ -216,6 +216,7 @@ doc_events = {
         "on_cancel": "avera.api.product_cost.update_product_cost_from_doc",
     },
     "Leave Encashment": {
+        "validate": "avera.payroll.employee_exit.set_encashment_amount_from_salary",
         "on_submit": "avera.payroll.employee_exit.link_additional_salary",
     },
     "Gratuity": {
